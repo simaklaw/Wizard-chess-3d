@@ -157,6 +157,10 @@ export interface Translations {
   fenCopied: string;
   volumeLabel: string;
   volumeAriaLabel: string;
+  renderQualityLabel: string;
+  qualityLow: string;
+  qualityMedium: string;
+  qualityHigh: string;
   btnHint: string;
   keyboardShortcuts: string;
 }
@@ -309,6 +313,10 @@ export const translations: Record<Language, Translations> = {
     copyFen: 'Copy FEN',
     fenCopied: 'FEN copied',
     volumeAriaLabel: 'Set the volume of game sounds',
+    renderQualityLabel: 'Render quality',
+    qualityLow: 'Low',
+    qualityMedium: 'Medium',
+    qualityHigh: 'High',
     btnHint: 'Hint',
     keyboardShortcuts: 'Keyboard Shortcuts'
   },
@@ -459,6 +467,10 @@ export const translations: Record<Language, Translations> = {
     copyFen: 'Копировать FEN',
     fenCopied: 'FEN скопирован',
     volumeAriaLabel: 'Настроить громкость звуков игры',
+    renderQualityLabel: 'Качество рендера',
+    qualityLow: 'Низкое',
+    qualityMedium: 'Среднее',
+    qualityHigh: 'Высокое',
     btnHint: 'Подсказка',
     keyboardShortcuts: 'Горячие клавиши'
   }
