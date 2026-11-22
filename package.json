@@ -11,6 +11,7 @@
     "prelint": "[ -d node_modules/.bin ] || bun install || npm install",
     "lint": "tsc --noEmit",
     "preview": "vite preview",
+    "e2e": "playwright test",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
     "three": "^0.170.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.47.0",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
