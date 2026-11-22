@@ -24,7 +24,7 @@ test('boot: 3D engine, scripted autotest history, menu drawer', async ({ page })
     try { api.endCathedralTour(true); } catch (err) { /* ignore */ }
     try { return api.executeChessMove(6, 4, 4, 4); } catch (err) { return false; }
   }, null as unknown as string, { timeout: 180000, polling: 1000 });
-  expect(moved).toBe(true);
+  expect(await (moved as unknown as { jsonValue: () => Promise<boolean> }).jsonValue()).toBe(true);
   const history = page.locator('#move-history-list');
   await expect(history).toBeAttached({ timeout: 60000 });
   await expect.poll(async () => (await history.textContent()) || '', {
