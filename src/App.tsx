@@ -7,6 +7,7 @@ import {
   getTranslations,
   type Language
 } from './i18n.ts';
+import { initYandexSdk } from './yandexSdk.ts';
 
 interface MoveRow {
   moveNumber: number;
@@ -121,6 +122,25 @@ export default function App() {
         }
         if (active && api?.setRenderQuality) {
           api.setRenderQuality(renderQuality);
+        }
+        // Yandex Games platform (detected only on Yandex hosting): report that
+        // the game has finished loading so the platform can hide its loading
+        // screen, and adopt the platform language when the player has no saved
+        // preference yet. Everything is a silent no-op elsewhere (GitHub Pages,
+        // local dev, the Capacitor APK build): the SDK script is never requested.
+        if (active) {
+          let hasSavedLangPref = false;
+          try {
+            hasSavedLangPref = !!localStorage.getItem('wizard_chess_lang');
+          } catch (e) {
+            /* storage unavailable */
+          }
+          initYandexSdk(hasSavedLangPref ? {} : {
+            onPlatformLang: (platformLang) => {
+              setLanguage(platformLang);
+              wizardChessRef.current?.setLanguage?.(platformLang);
+            }
+          });
         }
       } catch (e) {
         // Chunk failed to load (offline first visit, etc.): allow a re-init
