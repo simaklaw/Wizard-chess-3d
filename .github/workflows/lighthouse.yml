@@ -1,0 +1,38 @@
+name: Lighthouse
+
+concurrency:
+  # Same per-ref policy as the main CI: superseded runs are cancelled.
+  group: lighthouse-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+
+jobs:
+  lighthouse:
+    # Informational performance audit of the shipped static build.
+    # Manual trigger only: no PR gating, no threshold assertions yet.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Build
+        run: npm run build
+      - name: Run Lighthouse (informational)
+        run: |
+          npm i -g @lhci/cli@0.14.x
+          lhci collect --staticDistDir=dist --numberOfRuns=1 --url=http://localhost/index.html || true
+        # staticDistDir mode serves dist with its own local server internally.
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: |
+            .lighthouseci/**
+          if-no-files-found: ignore
+          retention-days: 14
