@@ -1,0 +1,31 @@
+name: og-banner
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: og-banner-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - name: Render og-banner.svg to PNG
+        run: |
+          npm install --no-save @resvg/resvg-js
+          node --input-type=commonjs -e "const { Resvg } = require('@resvg/resvg-js'); const fs = require('fs'); const svg = fs.readFileSync('public/og-banner.svg', 'utf8'); const resvg = new Resvg(svg, { fitTo: { mode: 'width', value: 1200 }, background: '#080a0f' }); const png = resvg.render().asPng(); fs.writeFileSync('public/og-banner.png', png); console.log('og-banner.png bytes:', png.length);"
+      - name: Commit the rendered PNG
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/og-banner.png
+          if git diff --cached --quiet; then echo "PNG unchanged"; else git commit -m "ci: render og-banner.png from SVG" && git push; fi
