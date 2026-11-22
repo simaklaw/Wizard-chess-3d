@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0e17"/>
+      <stop offset="0.55" stop-color="#080a0f"/>
+      <stop offset="1" stop-color="#1a1226"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4dc9a"/>
+      <stop offset="0.5" stop-color="#d4af37"/>
+      <stop offset="1" stop-color="#9a7b1f"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <g stroke="#d4af37" stroke-opacity="0.10" fill="none" stroke-width="3">
+    <path d="M70 630 V300 Q190 190 310 300 V630"/>
+    <path d="M310 630 V360 Q430 250 550 360 V630"/>
+    <path d="M650 630 V360 Q770 250 890 360 V630"/>
+    <path d="M890 630 V300 Q1010 190 1130 300 V630"/>
+    <path d="M430 630 V480 Q478 430 526 480"/>
+    <path d="M674 630 V480 Q722 430 770 480"/>
+  </g>
+  <circle cx="600" cy="120" r="200" fill="#d4af37" opacity="0.04"/>
+  <rect x="30" y="30" width="1140" height="570" fill="none" stroke="url(#gold)" stroke-width="4"/>
+  <rect x="46" y="46" width="1108" height="538" fill="none" stroke="#d4af37" stroke-opacity="0.35" stroke-width="2"/>
+  <text x="215" y="420" font-family="DejaVu Sans" font-size="300" fill="url(#gold)" text-anchor="middle">&#9819;</text>
+  <text x="390" y="300" font-family="DejaVu Sans" font-weight="bold" font-size="96" fill="url(#gold)">WIZARD CHESS 3D</text>
+  <text x="390" y="370" font-family="DejaVu Sans" font-size="36" fill="#e8e2d0">3D Gothic Cathedral &#8226; Spatial Audio &#8226; Chess960</text>
+  <g fill="#d4af37" opacity="0.85" font-family="DejaVu Sans" font-size="44">
+    <text x="390" y="500">&#9823;</text>
+    <text x="450" y="495">&#9822;</text>
+    <text x="510" y="490">&#9821;</text>
+    <text x="570" y="495">&#9820;</text>
+    <text x="630" y="490">&#9819;</text>
+    <text x="690" y="495">&#9818;</text>
+  </g>
+</svg>
