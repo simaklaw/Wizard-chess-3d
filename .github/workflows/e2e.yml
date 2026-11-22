@@ -29,6 +29,18 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run Playwright smoke tests
         run: npx playwright test
+      - name: Emit failure annotations
+        if: failure()
+        run: |
+          # Playwright writes error-context.md (page snapshot) per failed test.
+          # Convert each file into workflow error annotations so the failure is
+          # readable via the Checks API without job log access.
+          shopt -s nullglob
+          for f in test-results/*/error-context.md; do
+            echo "::error title=$(dirname "$f" | xargs basename),file=tests/e2e::${f} ----"
+            head -c 3000 "$f" | while IFS= read -r line; do echo "::error::$line"; done
+          done
+          ls -la test-results 2>/dev/null || true
       - name: Upload Playwright artifacts
         if: failure()
         uses: actions/upload-artifact@v4
