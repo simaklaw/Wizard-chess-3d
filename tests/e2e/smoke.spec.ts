@@ -1,8 +1,11 @@
 import { test, expect } from '@playwright/test';
 
-// navigator.webdriver is false under Playwright (no --enable-automation),
-// so the engine's autotest branch never fires. The test drives the engine
-// API directly: end the intro tour, then play a real move (e2-e4).
+// navigator.webdriver is false under Playwright (no --enable-automation), so
+// the engine boots itself without a rAF render loop; frames must be pumped
+// manually via stepBy(0.05, 4). The test drives the engine API directly:
+// end the intro tour, play a real move (e2-e4), then run a SYNCHRONOUS
+// in-page pump loop until finishMove records the SAN history. The pump is
+// fully independent of requestAnimationFrame, timers and CI frame scheduling.
 //
 // One sequential test on purpose: a single WebGL boot (SwiftShader in CI is
 // slow) covers boot, scripted history and the menu drawer round-trip.
@@ -14,51 +17,69 @@ test('boot: 3D engine, scripted autotest history, menu drawer', async ({ page })
   await expect(page.locator('#chess-clocks')).toBeVisible();
   await expect(page.locator('#btn-menu-toggle')).toBeVisible();
 
-  // window.wizardChess exists before the async asset load finishes, so engage
-  // the tour-end + first move (e2-e4) in a retry loop until the board is real.
-  type Api = { endCathedralTour: (immediate?: boolean) => void; executeChessMove: (f: number, fc: number, t: number, tc: number) => boolean };
-  await page.waitForFunction(() => Boolean((window as unknown as { wizardChess?: object }).wizardChess), null as unknown as string, { timeout: 180000 });
+  type Api = {
+    endCathedralTour: (immediate?: boolean) => void;
+    executeChessMove: (f: number, fc: number, t: number, tc: number) => boolean;
+    stepBy: (seconds: number, steps?: number) => void;
+    getMoveHistoryNotation: () => Array<{ moveNumber: number }>;
+  };
+  await page.waitForFunction(() => Boolean((window as unknown as { wizardChess?: object }).wizardChess), null as unknown as string, { timeout: 180000, polling: 1000 });
+  // The board becomes real only after the async asset load; retry the tour
+  // end + first move (e2-e4) every second until the engine accepts it.
   const moved = await page.waitForFunction(() => {
     const api = (window as unknown as { wizardChess?: Api }).wizardChess;
     if (!api || typeof api.executeChessMove !== 'function') return false;
-    try { api.endCathedralTour(true); } catch (err) { /* ignore */ }
+    try { api.endCathedralTour(true); } catch (err) { /* tour already over */ }
     try { return api.executeChessMove(6, 4, 4, 4); } catch (err) { return false; }
   }, null as unknown as string, { timeout: 180000, polling: 1000 });
   expect(await (moved as unknown as { jsonValue: () => Promise<boolean> }).jsonValue()).toBe(true);
-  // Engine-level truth first (DOM notation container is rebuilt by React).
-  type Api2 = { stepBy: (seconds: number, steps?: number) => void; getMoveHistoryNotation: () => Array<{ moveNumber: number }> };
-  // Headless CI may never fire requestAnimationFrame, so the move tween may
-  // hang in isAnimatingMove. Drive frames manually via stepBy each poll and
-  // surface a full diagnostic bundle if history still does not grow.
-  let histSettled = false;
-  try {
-    await page.waitForFunction(() => {
-      const api = (window as unknown as { wizardChess?: Api2 }).wizardChess;
-      if (!api || typeof api.stepBy !== 'function' || typeof api.getMoveHistoryNotation !== 'function') return false;
-      try { api.stepBy(0.05, 4); } catch (err) { /* surface in diag below */ }
-      const h = api.getMoveHistoryNotation();
-      return Array.isArray(h) && h.length > 0;
-    }, null as unknown as string, { timeout: 90000, polling: 1000 });
-    histSettled = true;
-  } catch (err) { /* fall through to diagnostics */ }
-  const diag = await page.evaluate(() => {
-    const w = window as unknown as Record<string, unknown>;
-    const api = (w.wizardChess ?? {}) as Record<string, ((...a: unknown[]) => unknown) | undefined>;
-    const out: Record<string, unknown> = {
-      hasStepBy: typeof api.stepBy,
-      hasHistoryApi: typeof api.getMoveHistoryNotation,
-      historyLen: null,
-      stepError: null
-    };
-    try { if (typeof api.getMoveHistoryNotation === 'function') out.historyLen = (api.getMoveHistoryNotation() as unknown[]).length; }
-    catch (err) { out.stepError = 'history: ' + String(err); }
-    try { if (typeof api.stepBy === 'function') api.stepBy(0.05, 8); }
-    catch (err) { out.stepError = String((err as Error)?.stack || err); }
-    try { if (typeof api.getMoveHistoryNotation === 'function') { out.historyLen = (api.getMoveHistoryNotation() as unknown[]).length; out.afterStep = (api.getMoveHistoryNotation() as unknown[]).length; } }
-    catch (err) { /* ignore */ }
+
+  // Synchronous pump: no rAF dependency at all. Each iteration retries the
+  // move (safe: the engine self-heals a wedged animation, so a retry is
+  // accepted again) and steps sim time until finishMove records notation.
+  // Full diagnostic lands in the CI annotation on failure.
+  const pump = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess;
+    if (!api || typeof api.executeChessMove !== 'function' || typeof api.stepBy !== 'function' || typeof api.getMoveHistoryNotation !== 'function') {
+      return { accepted: false, acceptedError: null, pumps: 0, stepError: null, historyLen: -1 };
+    }
+    const out: {
+      accepted: boolean;
+      acceptedError: string | null;
+      pumps: number;
+      stepError: string | null;
+      historyLen: number;
+    } = { accepted: false, acceptedError: null, pumps: 0, stepError: null, historyLen: 0 };
+    const started = performance.now();
+    while (out.historyLen === 0 && performance.now() - started < 30000) {
+      if (!out.accepted) {
+        try {
+          out.accepted = Boolean(api.executeChessMove(6, 4, 4, 4));
+        } catch (err) {
+          out.acceptedError = String((err as Error)?.stack || err);
+          break;
+        }
+      }
+      try {
+        api.stepBy(0.05, 4);
+        out.pumps += 1;
+      } catch (err) {
+        out.stepError = String((err as Error)?.stack || err);
+        break;
+      }
+      try {
+        out.historyLen = api.getMoveHistoryNotation().length;
+      } catch (err) {
+        out.stepError = String((err as Error)?.stack || err);
+        break;
+      }
+    }
     return out;
   });
-  expect(histSettled, 'engine history stalled; diag=' + JSON.stringify({ histSettled, diag })).toBe(true);
+  expect(pump.accepted, 'first move not accepted in pump loop; diag=' + JSON.stringify(pump)).toBe(true);
+  // Engine-level truth first (DOM notation container is rebuilt by React).
+  expect(pump.historyLen, 'engine history stalled; diag=' + JSON.stringify(pump)).toBeGreaterThan(0);
+
   // Then confirm the DOM container reflects it (digits, not the placeholder).
   const history = page.locator('#move-history-list');
   await expect(history).toBeAttached({ timeout: 60000 });
