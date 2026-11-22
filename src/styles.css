@@ -1958,3 +1958,64 @@ html[data-theme='dark-gold'] #loading-overlay {
   min-width: 34px;
   text-align: right;
 }
+
+
+/* =========================================================================
+   Evaluation bar (desktop, non-blocking)
+   ========================================================================= */
+#eval-bar {
+  position: fixed;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 10px;
+  height: 34vh;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--gold-rgb), 0.45);
+  z-index: 5;
+  pointer-events: none;
+  background: #10131c;
+}
+
+.eval-bar-black-bg {
+  position: absolute;
+  inset: 0;
+  background: #0b0e15;
+}
+
+.eval-bar-white {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(to top, #f5f2e8, #c9c4b4);
+  transition: height 0.4s ease;
+}
+
+.eval-bar-value {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: var(--text);
+  background: rgba(10, 12, 18, 0.6);
+  border: 1px solid rgba(var(--gold-rgb), 0.3);
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  #eval-bar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eval-bar-white {
+    transition: none !important;
+  }
+}

@@ -37,6 +37,7 @@ export default function App() {
   const [isTourActive, setIsTourActive] = useState(false);
   const [restoredNotice, setRestoredNotice] = useState(false);
   const [fenCopied, setFenCopied] = useState(false);
+  const [evalScore, setEvalScore] = useState<number | null>(null);
   const [theme, setTheme] = useState<string>(() => {
     try {
       return localStorage.getItem('wizardChess_theme') || 'sanctum';
@@ -151,6 +152,26 @@ export default function App() {
       }
     });
   }, []);
+
+  // Evaluation bar: recompute the quick eval whenever the move history or
+  // the preview position changes (move, undo, new game, return to live).
+  useEffect(() => {
+    let cancelled = false;
+    const request = () => {
+      const api = wizardChessRef.current;
+      if (!api?.getQuickEval) return false;
+      api.getQuickEval().then((ev) => {
+        if (!cancelled) setEvalScore(ev ? ev.score : null);
+      }).catch(() => {});
+      return true;
+    };
+    if (!request()) {
+      // The engine chunk loads after the first paint: retry once.
+      const t = window.setTimeout(() => { request(); }, 2500);
+      return () => { cancelled = true; window.clearTimeout(t); };
+    }
+    return () => { cancelled = true; };
+  }, [historyList, previewPly]);
 
   useEffect(() => {
     return onEngineEvent('previewChanged', (payload) => {
@@ -424,6 +445,11 @@ export default function App() {
     (acc, row) => acc + (row.white ? 1 : 0) + (row.black ? 1 : 0),
     0
   );
+
+  // White share of the evaluation bar: logistics curve over centipawns.
+  const whiteEvalPct = evalScore === null
+    ? 50
+    : Math.round((100 / (1 + Math.exp(-evalScore / 320))) * 10) / 10;
 
   return (
     <>
@@ -1310,6 +1336,21 @@ export default function App() {
           </div>
         </div>
       </aside>
+
+      {/* Evaluation bar (desktop): white share scaled by the quick search score */}
+      <div
+        id="eval-bar"
+        role="img"
+        aria-label={t.evalBarAria}
+        data-side={evalScore !== null && evalScore >= 0 ? 'white' : 'black'}
+        hidden={evalScore === null || isTourActive}
+      >
+        <div className="eval-bar-black-bg" aria-hidden="true"></div>
+        <div className="eval-bar-white" aria-hidden="true" style={{ height: whiteEvalPct + '%' }}></div>
+        <span className="eval-bar-value" aria-hidden="true">
+          {evalScore === null ? '' : (evalScore / 100).toFixed(1)}
+        </span>
+      </div>
 
       {/* Main Screen Bottom HUD: Only Captured Pieces, completely clean! */}
       <div id="hud-bottom">

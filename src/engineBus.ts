@@ -129,5 +129,7 @@ export interface WizardChessApi {
   getGamePgn(): string;
   /** Current position in FEN (null while previewing history). */
   getGameFen(): string | null;
+  /** Quick bounded eval of the live position (white-relative centipawns) or null. */
+  getQuickEval(): Promise<{ score: number } | null>;
   [key: string]: unknown;
 }
