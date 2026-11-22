@@ -14,11 +14,16 @@ test('boot: 3D engine, scripted autotest history, menu drawer', async ({ page })
   await expect(page.locator('#chess-clocks')).toBeVisible();
   await expect(page.locator('#btn-menu-toggle')).toBeVisible();
 
-  // Wait for the engine handle, end the cathedral tour, play a real move.
+  // window.wizardChess exists before the async asset load finishes, so engage
+  // the tour-end + first move (e2-e4) in a retry loop until the board is real.
   type Api = { endCathedralTour: (immediate?: boolean) => void; executeChessMove: (f: number, fc: number, t: number, tc: number) => boolean };
   await page.waitForFunction(() => Boolean((window as unknown as { wizardChess?: object }).wizardChess), null as unknown as string, { timeout: 180000 });
-  await page.evaluate(() => (window as unknown as { wizardChess: Api }).wizardChess.endCathedralTour(true));
-  const moved = await page.evaluate(() => (window as unknown as { wizardChess: Api }).wizardChess.executeChessMove(6, 4, 4, 4));
+  const moved = await page.waitForFunction(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess;
+    if (!api || typeof api.executeChessMove !== 'function') return false;
+    try { api.endCathedralTour(true); } catch (err) { /* ignore */ }
+    try { return api.executeChessMove(6, 4, 4, 4); } catch (err) { return false; }
+  }, null as unknown as string, { timeout: 180000, polling: 1000 });
   expect(moved).toBe(true);
   const history = page.locator('#move-history-list');
   await expect(history).toBeAttached({ timeout: 60000 });
