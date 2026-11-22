@@ -58,7 +58,7 @@ test('boot: 3D engine, scripted autotest history, menu drawer', async ({ page })
     catch (err) { /* ignore */ }
     return out;
   });
-  expect({ histSettled, diag }, 'engine history diagnostic: ' + JSON.stringify({ histSettled, diag })).toBe(true);
+  expect(histSettled, 'engine history stalled; diag=' + JSON.stringify({ histSettled, diag })).toBe(true);
   // Then confirm the DOM container reflects it (digits, not the placeholder).
   const history = page.locator('#move-history-list');
   await expect(history).toBeAttached({ timeout: 60000 });
