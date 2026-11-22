@@ -1342,7 +1342,7 @@ export default function App() {
         id="eval-bar"
         role="img"
         aria-label={t.evalBarAria}
-        data-side={evalScore >= 0 ? 'white' : 'black'}
+        data-side={evalScore !== null && evalScore >= 0 ? 'white' : 'black'}
         hidden={evalScore === null || isTourActive}
       >
         <div className="eval-bar-black-bg" aria-hidden="true"></div>
