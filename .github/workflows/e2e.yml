@@ -6,13 +6,14 @@ concurrency:
 
 on:
   workflow_dispatch:
+  pull_request:
   push:
     branches: [main]
 
 jobs:
   e2e:
     # Playwright smoke suite on the built app (vite preview + Chromium).
-    # Not a PR gate: runs on main so PR CI stays fast; failures surface here.
+    # PR gate + main validation: keeps Playwright-level regressions away from deploy.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -28,6 +29,19 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run Playwright smoke tests
         run: npx playwright test
+      - name: Emit failure annotations
+        if: failure()
+        run: |
+          # Playwright writes error-context.md (page snapshot) per failed test.
+          # Convert each file into workflow error annotations so the failure is
+          # readable via the Checks API without job log access.
+          shopt -s nullglob
+          for f in test-results/*/error-context.md; do
+            echo "::error title=$(dirname "$f" | xargs basename),file=tests/e2e::[[${f}]]"
+            # Only the "# Error details" section keeps us inside the 10-annotation cap.
+            sed -n "/# Error details/,/# Page snapshot/p" "$f" | head -8 | while IFS= read -r line; do echo "::error::$line"; done
+          done
+          ls test-results 2>/dev/null || true
       - name: Upload Playwright artifacts
         if: failure()
         uses: actions/upload-artifact@v4

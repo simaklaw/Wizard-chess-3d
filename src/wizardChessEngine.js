@@ -4249,7 +4249,14 @@ export function initWizardChess() {
     // =========================================================================
     function executeChessMove(fromR, fromC, toR, toC, options = {}) {
       const piece = boardState[fromR]?.[fromC];
-      if (!piece || isAnimatingMove || gameOver) return false;
+      if (!piece) return false;
+      // Self-heal a wedged move animation: stepMove only clears isAnimatingMove
+      // inside finishMove, so if the move tween was removed without finishing
+      // (board reset, snapshot restore, lost rAF loop), executeChessMove would
+      // otherwise be locked out forever. No tween in flight cannot mean
+      // "an animation is running".
+      if (isAnimatingMove && activeMoveTweens.length === 0) isAnimatingMove = false;
+      if (isAnimatingMove || gameOver) return false;
       if (piece.color !== currentTurn) return false;
       clearHintHighlight();
 
@@ -7193,4 +7200,5 @@ export function initWizardChess() {
     // window.wizardChess global remains as a legacy alias for automated tests.
     return window.wizardChess;
 }
+
 
