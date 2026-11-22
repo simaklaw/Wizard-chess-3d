@@ -6,6 +6,10 @@ dist/
 dist-ssr/
 build/
 
+# Capacitor / Android (generated on demand by CI or locally via `npx cap add android`;
+# the native scaffold is disposable, never commit it)
+android/
+
 # Environment
 .env
 .env.*
