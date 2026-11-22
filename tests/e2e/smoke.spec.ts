@@ -8,7 +8,9 @@ import { test, expect } from '@playwright/test';
 // slow) covers boot, scripted history and the menu drawer round-trip.
 test('boot: 3D engine, scripted autotest history, menu drawer', async ({ page }) => {
   test.setTimeout(360000);
-  await page.goto('/');
+  // navigation.webdriver is false under Playwright (no --enable-automation),
+  // so the ?autotest=1 switch is the deterministic way to enter autotest mode.
+  await page.goto('/?autotest=1');
 
   await expect(page.locator('#canvas-container canvas')).toBeVisible({ timeout: 180000 });
   await expect(page.locator('#chess-clocks')).toBeVisible();
