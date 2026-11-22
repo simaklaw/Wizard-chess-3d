@@ -1,0 +1,8 @@
+{
+  "appId": "ru.simaklaw.wizardchess3d",
+  "appName": "Wizard Chess 3D",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#070a12"
+  }
+}
