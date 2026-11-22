@@ -26,10 +26,13 @@ test('boot: 3D engine, scripted autotest history, menu drawer', async ({ page })
   }, null as unknown as string, { timeout: 180000, polling: 1000 });
   expect(await (moved as unknown as { jsonValue: () => Promise<boolean> }).jsonValue()).toBe(true);
   // Engine-level truth first (DOM notation container is rebuilt by React).
-  type Api2 = { getMoveHistoryNotation: () => Array<{ moveNumber: number }> };
+  type Api2 = { stepBy: (seconds: number, steps?: number) => void; getMoveHistoryNotation: () => Array<{ moveNumber: number }> };
+  // Headless CI may never fire requestAnimationFrame, so the move tween would
+  // hang in isAnimatingMove. Drive frames manually via stepBy each poll.
   const histLen = await page.waitForFunction(() => {
     const api = (window as unknown as { wizardChess?: Api2 }).wizardChess;
-    if (!api || typeof api.getMoveHistoryNotation !== 'function') return -1;
+    if (!api || typeof api.stepBy !== 'function' || typeof api.getMoveHistoryNotation !== 'function') return -1;
+    try { api.stepBy(0.05, 4); } catch (err) { /* ignore */ }
     const h = api.getMoveHistoryNotation();
     return Array.isArray(h) ? h.length : -1;
   }, null as unknown as string, { timeout: 120000, polling: 1000 });
