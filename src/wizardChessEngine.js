@@ -61,6 +61,57 @@ export function initWizardChess() {
     renderer.toneMappingExposure = 1.24;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(renderer.domElement);
+    // =========================================================================
+    // Render quality (Low / Medium / High) + prefers-reduced-motion VFX gate.
+    // Decorative VFX is skipped on Low quality and whenever the OS asks for
+    // reduced motion; shadows and pixel ratio follow the quality preset.
+    // =========================================================================
+    let reducedMotionVfx = false;
+    try {
+      const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      reducedMotionVfx = Boolean(motionQuery && motionQuery.matches);
+      if (motionQuery && typeof motionQuery.addEventListener === 'function') {
+        motionQuery.addEventListener("change", (ev) => { reducedMotionVfx = ev.matches; });
+      }
+    } catch (err) { reducedMotionVfx = false; }
+
+    let renderQuality = 'high';
+    try {
+      const savedQuality = window.localStorage.getItem('wizard_chess_render_quality');
+      if (savedQuality === 'low' || savedQuality === 'medium' || savedQuality === 'high') {
+        renderQuality = savedQuality;
+      }
+    } catch (err) { renderQuality = "high"; }
+
+    function applyRenderQuality() {
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      if (renderQuality === 'low') {
+        renderer.setPixelRatio(Math.min(dpr, 1));
+        renderer.shadowMap.enabled = false;
+      } else if (renderQuality === 'medium') {
+        renderer.setPixelRatio(Math.min(dpr, 1.5));
+        renderer.shadowMap.enabled = true;
+      } else {
+        renderer.setPixelRatio(Math.min(dpr, 2));
+        renderer.shadowMap.enabled = true;
+      }
+      renderer.shadowMap.needsUpdate = true;
+    }
+    applyRenderQuality();
+
+    // Decorative VFX (rune circles, sparks, dust, shockwaves) gate.
+    function vfxEnabled() {
+      return renderQuality !== 'low' && !reducedMotionVfx;
+    }
+
+    function setRenderQuality(quality) {
+      if (quality !== 'low' && quality !== 'medium' && quality !== 'high') return renderQuality;
+      renderQuality = quality;
+      try { window.localStorage.setItem('wizard_chess_render_quality', quality); } catch (err) {}
+      applyRenderQuality();
+      return renderQuality;
+    }
+
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x070a12);
@@ -3900,6 +3951,7 @@ export function initWizardChess() {
     runePlaneGeo.rotateX(-Math.PI / 2);
 
     function spawnArcaneRuneCircle(worldPos) {
+      if (!vfxEnabled()) return;
       const mat = new THREE.MeshBasicMaterial({
         map: arcaneRuneTexture,
         transparent: true,
@@ -3922,6 +3974,7 @@ export function initWizardChess() {
     }
 
     function spawnContactSparks(contactPos, dirX, dirZ) {
+      if (!vfxEnabled()) return;
       const count = 14;
       for (let i = 0; i < count; i++) {
         const spMat = i % 3 === 0 ? sparkMatCore : (i % 2 === 0 ? sparkMatGold : sparkMatAmber);
@@ -3954,6 +4007,7 @@ export function initWizardChess() {
     }
 
     function spawnArcaneDissolveVFX(worldPos, color) {
+      if (!vfxEnabled()) return;
       const emberCount = 55;
       const stardustCount = 30;
 
@@ -4071,6 +4125,7 @@ export function initWizardChess() {
     shockwaveRingGeo.rotateX(-Math.PI / 2);
 
     function spawnKineticShockwave(worldPos) {
+      if (!vfxEnabled()) return;
       const mat = new THREE.MeshBasicMaterial({
         color: 0xffe680,
         transparent: true,
@@ -4166,6 +4221,7 @@ export function initWizardChess() {
 
     // Preserved for backward compatibility with checkmate & testing hooks
     function spawnStoneShatter(worldPos, color) {
+      if (!vfxEnabled()) return;
       spawnKineticShockwave(worldPos);
       spawnArcaneRuneCircle(worldPos);
       spawnArcaneDissolveVFX(worldPos, color);
@@ -6376,6 +6432,8 @@ export function initWizardChess() {
       isSoundEnabled: () => wizardChessAudio.isEnabled(),
       setVolume: (v) => wizardChessAudio.setVolume(v),
       getVolume: () => wizardChessAudio.getVolume(),
+      setRenderQuality,
+      getRenderQuality: () => renderQuality,
       getBestHintMove,
       wizardChessAudio,
       loadNotation: (pgn, opts) => loadNotationScript(pgn, opts),

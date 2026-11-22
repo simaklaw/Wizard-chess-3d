@@ -38,6 +38,14 @@ export default function App() {
   const [restoredNotice, setRestoredNotice] = useState(false);
   const [fenCopied, setFenCopied] = useState(false);
   const [evalScore, setEvalScore] = useState<number | null>(null);
+  const [renderQuality, setRenderQualityState] = useState<'low' | 'medium' | 'high'>(() => {
+    try {
+      const q = localStorage.getItem('wizard_chess_render_quality');
+      return q === 'low' || q === 'medium' || q === 'high' ? q : 'high';
+    } catch (e) {
+      return 'high';
+    }
+  });
   const [theme, setTheme] = useState<string>(() => {
     try {
       return localStorage.getItem('wizardChess_theme') || 'sanctum';
@@ -110,6 +118,9 @@ export default function App() {
         }
         if (active && api?.getMoveHistoryNotation) {
           setHistoryList(api.getMoveHistoryNotation());
+        }
+        if (active && api?.setRenderQuality) {
+          api.setRenderQuality(renderQuality);
         }
       } catch (e) {
         // Chunk failed to load (offline first visit, etc.): allow a re-init
@@ -335,6 +346,14 @@ export default function App() {
     const v = Math.min(1, Math.max(0, Number(e.target.value) / 100));
     setVolume(v);
     wizardChessRef.current?.setVolume?.(v);
+  };
+
+  const handleRenderQualityChange = (e: ReactChangeEvent<HTMLSelectElement>) => {
+    const q = e.target.value;
+    if (q !== 'low' && q !== 'medium' && q !== 'high') return;
+    setRenderQualityState(q);
+    try { localStorage.setItem('wizard_chess_render_quality', q); } catch (err) {}
+    wizardChessRef.current?.setRenderQuality?.(q as 'low' | 'medium' | 'high');
   };
 
   const handleZoomIn = () => {
@@ -1213,6 +1232,22 @@ export default function App() {
                     −
                   </button>
                 </div>
+              </div>
+
+              <div className="drawer-volume-row drawer-quality-row">
+                <span className="drawer-zoom-label">{t.renderQualityLabel}</span>
+                <select
+                  id="select-render-quality"
+                  className="hud-select"
+                  value={renderQuality}
+                  onChange={handleRenderQualityChange}
+                  aria-label={t.renderQualityLabel}
+                  title={t.renderQualityLabel}
+                >
+                  <option value="low">{t.qualityLow}</option>
+                  <option value="medium">{t.qualityMedium}</option>
+                  <option value="high">{t.qualityHigh}</option>
+                </select>
               </div>
 
               <div className="camera-subhint-card">
