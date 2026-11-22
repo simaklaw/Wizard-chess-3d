@@ -37,10 +37,11 @@ jobs:
           # readable via the Checks API without job log access.
           shopt -s nullglob
           for f in test-results/*/error-context.md; do
-            echo "::error title=$(dirname "$f" | xargs basename),file=tests/e2e::${f} ----"
-            head -c 3000 "$f" | while IFS= read -r line; do echo "::error::$line"; done
+            echo "::error title=$(dirname "$f" | xargs basename),file=tests/e2e::[[${f}]]"
+            # Only the "# Error details" section keeps us inside the 10-annotation cap.
+            sed -n "/# Error details/,/# Page snapshot/p" "$f" | head -8 | while IFS= read -r line; do echo "::error::$line"; done
           done
-          ls -la test-results 2>/dev/null || true
+          ls test-results 2>/dev/null || true
       - name: Upload Playwright artifacts
         if: failure()
         uses: actions/upload-artifact@v4
