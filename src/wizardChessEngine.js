@@ -2220,6 +2220,31 @@ export function initWizardChess() {
       };
     }
 
+    // =========================================================================
+    // Evaluation bar: quick bounded score for the side to move (white-relative)
+    // =========================================================================
+    async function getQuickEval() {
+      if (gameOver || scriptedGameActive || previewingPly !== null) return null;
+      const state = buildCoreState(currentTurn);
+      let result = null;
+      try {
+        result = await requestAiSearch(state, { depth: 2, jitter: 0, nodeLimit: 60000 });
+      } catch (e) {
+        result = null;
+      }
+      if (!result || typeof result.score !== 'number') {
+        // Worker unavailable/busy: cheap main-thread fallback with the same bounds.
+        try {
+          result = coreSearchBestMove(state, { depth: 2, jitter: 0, nodeLimit: 60000 });
+        } catch (e) {
+          return null;
+        }
+      }
+      if (!result || typeof result.score !== 'number') return null;
+      const whiteScore = currentTurn === 'w' ? result.score : -result.score;
+      return { score: whiteScore };
+    }
+
     function saveGameToStorage() {
       try {
         if (scriptedGameActive) return false;
@@ -6535,6 +6560,7 @@ export function initWizardChess() {
       hasSavedGame,
       getGamePgn,
       getGameFen,
+      getQuickEval,
       BOARD_STONE_LOOKS,
       isKingInCheck,
       captureScreenshot: async (filename) => {

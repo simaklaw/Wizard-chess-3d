@@ -152,6 +152,7 @@ export interface Translations {
   liftDesc: string;
   keyH: string;
   hideUiDesc: string;
+  evalBarAria: string;
   copyFen: string;
   fenCopied: string;
   volumeLabel: string;
@@ -304,6 +305,7 @@ export const translations: Record<Language, Translations> = {
     keyH: 'H',
     hideUiDesc: 'Hide the interface',
     volumeLabel: 'Volume',
+    evalBarAria: 'Position evaluation',
     copyFen: 'Copy FEN',
     fenCopied: 'FEN copied',
     volumeAriaLabel: 'Set the volume of game sounds',
@@ -453,6 +455,7 @@ export const translations: Record<Language, Translations> = {
     keyH: 'H',
     hideUiDesc: 'Скрыть интерфейс',
     volumeLabel: 'Громкость',
+    evalBarAria: 'Оценка позиции',
     copyFen: 'Копировать FEN',
     fenCopied: 'FEN скопирован',
     volumeAriaLabel: 'Настроить громкость звуков игры',
