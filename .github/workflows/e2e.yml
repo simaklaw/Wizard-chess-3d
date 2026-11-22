@@ -13,7 +13,7 @@ on:
 jobs:
   e2e:
     # Playwright smoke suite on the built app (vite preview + Chromium).
-    # Not a PR gate: runs on main so PR CI stays fast; failures surface here.
+    # PR gate + main validation: keeps Playwright-level regressions away from deploy.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
