@@ -27,27 +27,38 @@ test('boot: 3D engine, scripted autotest history, menu drawer', async ({ page })
   expect(await (moved as unknown as { jsonValue: () => Promise<boolean> }).jsonValue()).toBe(true);
   // Engine-level truth first (DOM notation container is rebuilt by React).
   type Api2 = { stepBy: (seconds: number, steps?: number) => void; getMoveHistoryNotation: () => Array<{ moveNumber: number }> };
-  type Win = { wizardChess?: Api2; __lastStepErr?: string };
-  // Headless CI may never fire requestAnimationFrame, so the move tween would
-  // hang in isAnimatingMove. Drive frames manually via stepBy each poll.
-  const histLen = await page.waitForFunction(() => {
-    const w = window as unknown as Win;
-    const api = w.wizardChess;
-    if (!api || typeof api.stepBy !== 'function' || typeof api.getMoveHistoryNotation !== 'function') return -1;
-    try { api.stepBy(0.05, 4); } catch (err) { w.__lastStepErr = String((err as Error)?.stack || err); return -2; }
-    const h = api.getMoveHistoryNotation();
-    return Array.isArray(h) ? h.length : -1;
-  }, null as unknown as string, { timeout: 120000, polling: 1000 });
-  const lenRes = await (histLen as unknown as { jsonValue: () => Promise<number> })().jsonValue();
-  if (typeof lenRes !== 'number' || lenRes < 1) {
-    let extra = '';
-    try { extra = (await page.evaluate(() => (window as unknown as Win).__lastStepErr)) || '' } catch (err) { /* ignore */ }
-    const animState = await page.evaluate(() => {
-      const api = (window as unknown as { wizardChess?: { isAnimatingMove?: boolean; isGameOver?: () => boolean } }).wizardChess;
-      return JSON.stringify({ animating: api?.isAnimatingMove ?? null, gameOver: typeof api?.isGameOver === 'function' ? api.isGameOver() : null });
-    }).catch(() => '?');
-    expect(lenRes, 'engine history did not grow; stepErr=' + extra + '; state=' + animState).toBeGreaterThan(0);
-  }
+  // Headless CI may never fire requestAnimationFrame, so the move tween may
+  // hang in isAnimatingMove. Drive frames manually via stepBy each poll and
+  // surface a full diagnostic bundle if history still does not grow.
+  let histSettled = false;
+  try {
+    await page.waitForFunction(() => {
+      const api = (window as unknown as { wizardChess?: Api2 }).wizardChess;
+      if (!api || typeof api.stepBy !== 'function' || typeof api.getMoveHistoryNotation !== 'function') return false;
+      try { api.stepBy(0.05, 4); } catch (err) { /* surface in diag below */ }
+      const h = api.getMoveHistoryNotation();
+      return Array.isArray(h) && h.length > 0;
+    }, null as unknown as string, { timeout: 90000, polling: 1000 });
+    histSettled = true;
+  } catch (err) { /* fall through to diagnostics */ }
+  const diag = await page.evaluate(() => {
+    const w = window as unknown as Record<string, unknown>;
+    const api = (w.wizardChess ?? {}) as Record<string, ((...a: unknown[]) => unknown) | undefined>;
+    const out: Record<string, unknown> = {
+      hasStepBy: typeof api.stepBy,
+      hasHistoryApi: typeof api.getMoveHistoryNotation,
+      historyLen: null,
+      stepError: null
+    };
+    try { if (typeof api.getMoveHistoryNotation === 'function') out.historyLen = (api.getMoveHistoryNotation() as unknown[]).length; }
+    catch (err) { out.stepError = 'history: ' + String(err); }
+    try { if (typeof api.stepBy === 'function') api.stepBy(0.05, 8); }
+    catch (err) { out.stepError = String((err as Error)?.stack || err); }
+    try { if (typeof api.getMoveHistoryNotation === 'function') { out.historyLen = (api.getMoveHistoryNotation() as unknown[]).length; out.afterStep = (api.getMoveHistoryNotation() as unknown[]).length; } }
+    catch (err) { /* ignore */ }
+    return out;
+  });
+  expect({ histSettled, diag }, 'engine history diagnostic: ' + JSON.stringify({ histSettled, diag })).toBe(true);
   // Then confirm the DOM container reflects it (digits, not the placeholder).
   const history = page.locator('#move-history-list');
   await expect(history).toBeAttached({ timeout: 60000 });
