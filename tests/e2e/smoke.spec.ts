@@ -25,10 +25,20 @@ test('boot: 3D engine, scripted autotest history, menu drawer', async ({ page })
     try { return api.executeChessMove(6, 4, 4, 4); } catch (err) { return false; }
   }, null as unknown as string, { timeout: 180000, polling: 1000 });
   expect(await (moved as unknown as { jsonValue: () => Promise<boolean> }).jsonValue()).toBe(true);
+  // Engine-level truth first (DOM notation container is rebuilt by React).
+  type Api2 = { getMoveHistoryNotation: () => Array<{ moveNumber: number }> };
+  const histLen = await page.waitForFunction(() => {
+    const api = (window as unknown as { wizardChess?: Api2 }).wizardChess;
+    if (!api || typeof api.getMoveHistoryNotation !== 'function') return -1;
+    const h = api.getMoveHistoryNotation();
+    return Array.isArray(h) ? h.length : -1;
+  }, null as unknown as string, { timeout: 120000, polling: 1000 });
+  expect(await (histLen as unknown as { jsonValue: () => Promise<number> }).jsonValue()).toBeGreaterThan(0);
+  // Then confirm the DOM container reflects it (digits, not the placeholder).
   const history = page.locator('#move-history-list');
   await expect(history).toBeAttached({ timeout: 60000 });
   await expect.poll(async () => (await history.textContent()) || '', {
-    timeout: 120000
+    timeout: 60000
   }).toMatch(/\d/);
 
   // Menu drawer opens and closes.
