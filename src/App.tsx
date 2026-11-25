@@ -8,6 +8,7 @@ import {
   type Language
 } from './i18n.ts';
 import { initYandexSdk } from './yandexSdk.ts';
+import { loadStats, recordGameResult, resetStats, START_RATING } from './chessStats.ts';
 
 interface MoveRow {
   moveNumber: number;
@@ -220,6 +221,17 @@ export default function App() {
     });
   }, []);
 
+  // Statistics & Elo: record finished games (checkmate, stalemate/draw, flag
+  // fall) reported by the engine and refresh the stats card in the drawer.
+  const [stats, setStats] = useState(() => loadStats());
+  useEffect(() => {
+    return onEngineEvent('gameEnded', (payload) => {
+      if (payload.gameMode !== 'single') return;
+      const updated = recordGameResult(payload.result, payload.difficulty || aiDifficulty);
+      setStats(updated);
+    });
+  }, [aiDifficulty]);
+
   useEffect(() => {
     const unsubStarted = onEngineEvent('tourStarted', () => setIsTourActive(true));
     const unsubFinished = onEngineEvent('tourFinished', (payload) => {
@@ -344,6 +356,11 @@ export default function App() {
 
   const handleToggleTheme = () => {
     setTheme((prev) => (prev === 'dark-gold' ? 'sanctum' : 'dark-gold'));
+  };
+
+  const handleResetStats = () => {
+    resetStats();
+    setStats(loadStats());
   };
 
   const handleToggleLanguage = () => {
@@ -489,6 +506,18 @@ export default function App() {
   const whiteEvalPct = evalScore === null
     ? 50
     : Math.round((100 / (1 + Math.exp(-evalScore / 320))) * 10) / 10;
+
+  // Stats card data for the currently selected AI difficulty.
+  const currentStats = stats.buckets[aiDifficulty] || {
+    games: 0,
+    wins: 0,
+    losses: 0,
+    draws: 0,
+    rating: START_RATING
+  };
+  const recordLine = currentStats.games > 0
+    ? '+' + currentStats.wins + ' -' + currentStats.losses + ' =' + currentStats.draws
+    : t.statsNoGames;
 
   return (
     <>
@@ -1093,6 +1122,42 @@ export default function App() {
               </div>
             </div>
           </div>
+
+            {/* Statistics & Elo Rating (single player vs AI) */}
+            <div className="drawer-section" id="stats-panel">
+              <div className="drawer-section-header">
+                <span className="drawer-section-icon" aria-hidden="true">&#128200;</span>
+                <span className="drawer-section-title">{t.statsTitle}</span>
+              </div>
+              <div className="stats-grid" id="stats-grid">
+                <div className="stat-cell">
+                  <span className="stat-value" id="stat-rating">{currentStats.rating}</span>
+                  <span className="stat-label">{t.statsRating}</span>
+                </div>
+                <div className="stat-cell">
+                  <span className="stat-value" id="stat-record">{recordLine}</span>
+                  <span className="stat-label">{t.statsRecord}</span>
+                </div>
+                <div className="stat-cell">
+                  <span className="stat-value" id="stat-streak">{stats.currentStreak}</span>
+                  <span className="stat-label">{t.statsStreak}</span>
+                </div>
+                <div className="stat-cell">
+                  <span className="stat-value" id="stat-best">{stats.bestStreak}</span>
+                  <span className="stat-label">{t.statsBestStreak}</span>
+                </div>
+              </div>
+              <div className="stats-caption">{t.statsCaption}</div>
+              <button
+                type="button"
+                className="history-export-btn"
+                id="btn-stats-reset"
+                onClick={handleResetStats}
+                title={t.statsReset}
+              >
+                {t.statsReset}
+              </button>
+            </div>
 
           {/* =========================================================================
              TAB PANEL 2: BOARD (Tactile Stone Textures & Materials)

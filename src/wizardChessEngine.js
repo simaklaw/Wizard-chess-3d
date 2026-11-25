@@ -1778,6 +1778,7 @@ export function initWizardChess() {
     let validMoves = [];
     let isAnimatingMove = false;
     let gameOver = false;
+    let gameEndRecorded = false;
     let capturedByWhite = 0;
     let capturedByBlack = 0;
 
@@ -2458,6 +2459,7 @@ export function initWizardChess() {
       setActiveCamButton('btn-cam-player');
       setCameraForSide(viewSide, false);
 
+      gameEndRecorded = gameOver;
       try {
         emitEngineEvent('savedGameRestored', {
           variant: currentVariant,
@@ -2627,6 +2629,7 @@ export function initWizardChess() {
         restoreBoardSnapshot(targetSnapshot);
         if (gameOver) {
           gameOver = false;
+          gameEndRecorded = false;
           clearCheckmateSequence();
         }
         if (moveHistory.length > 0) {
@@ -2779,6 +2782,7 @@ export function initWizardChess() {
         turnText.textContent = winnerColor === 'w' ? t.timeOutWhiteWins : t.timeOutBlackWins;
       }
       triggerCheckmateSequence(winnerColor === 'w' ? 'b' : 'w', winnerColor);
+      announceGameEnd(winnerColor === playerColor ? 'win' : 'loss', 'timeout', winnerColor);
     }
 
     function resetChessClocks() {
@@ -2963,6 +2967,7 @@ export function initWizardChess() {
       currentTurn = 'w';
       isAnimatingMove = false;
       gameOver = false;
+      gameEndRecorded = false;
       enPassantTarget = null;
       capturedByWhite = 0;
       capturedByBlack = 0;
@@ -5910,6 +5915,23 @@ export function initWizardChess() {
       return true;
     }
 
+
+    // Announce a finished game exactly once (until the board resets again).
+    function announceGameEnd(result, reason, winnerColor) {
+      if (gameEndRecorded) return;
+      gameEndRecorded = true;
+      try {
+        emitEngineEvent('gameEnded', {
+          result,
+          reason,
+          winnerColor,
+          gameMode,
+          difficulty: currentDifficulty,
+          playerColor
+        });
+      } catch (err) {}
+    }
+
     // =========================================================================
     // UI & Turn Status Updates
     // =========================================================================
@@ -5931,17 +5953,21 @@ export function initWizardChess() {
       if (drawMessage) {
         gameOver = true;
         isClockRunning = false;
+        announceGameEnd('draw', 'draw', null);
         turnText.textContent = drawMessage;
       } else if (legalMoves.length === 0) {
         gameOver = true;
         if (inCheck) {
+          const winnerColor = currentTurn === 'w' ? 'b' : 'w';
           const winnerStr = currentTurn === 'w' ? t.checkmateBlackWins : t.checkmateWhiteWins;
           turnText.textContent = winnerStr;
+          announceGameEnd(winnerColor === playerColor ? 'win' : 'loss', 'checkmate', winnerColor);
           if (!checkmateState.active) {
             triggerCheckmateSequence(currentTurn, currentTurn === 'w' ? 'b' : 'w');
           }
         } else {
           turnText.textContent = t.stalemateDraw;
+          announceGameEnd('draw', 'stalemate', null);
         }
       } else {
         const turnLabel = currentTurn === 'w' ? t.turnWhite : t.turnBlack;
@@ -6481,6 +6507,7 @@ export function initWizardChess() {
         isAnimatingMove = false;
         gameOver = false;
         scriptedGameActive = false;
+        gameEndRecorded = false;
         scriptDeviated = false;
         preMoveHighlightTask = null;
         clearCheckmateSequence();
