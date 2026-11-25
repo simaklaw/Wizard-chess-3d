@@ -35,7 +35,6 @@ export interface EngineEventMap {
     difficulty: string;
     playerColor: 'w' | 'b';
   };
-}
   /** A game reached its final state (single finish per game, from the engine). */
   gameEnded: {
     result: 'win' | 'loss' | 'draw';
@@ -45,6 +44,7 @@ export interface EngineEventMap {
     difficulty: string;
     playerColor: 'w' | 'b';
   };
+}
 
 export type EngineEventName = keyof EngineEventMap;
 
