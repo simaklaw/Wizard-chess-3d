@@ -164,6 +164,15 @@ export interface Translations {
   btnHint: string;
   keyboardShortcuts: string;
 }
+  // Statistics & Elo rating card
+  statsTitle: string;
+  statsRating: string;
+  statsRecord: string;
+  statsStreak: string;
+  statsBestStreak: string;
+  statsReset: string;
+  statsCaption: string;
+  statsNoGames: string;
 
 export const translations: Record<Language, Translations> = {
   en: {
@@ -320,6 +329,14 @@ export const translations: Record<Language, Translations> = {
     btnHint: 'Hint',
     keyboardShortcuts: 'Keyboard Shortcuts'
   },
+    statsTitle: 'Statistics',
+    statsRating: 'Elo rating',
+    statsRecord: 'W / L / D',
+    statsStreak: 'Streak (+/-)',
+    statsBestStreak: 'Best win streak',
+    statsReset: 'Reset statistics',
+    statsCaption: 'Elo per AI difficulty: starts at 1200, K=32, the opponent plays at its nominal strength (600-2600). Streak shows consecutive wins (+) or losses (-).',
+    statsNoGames: 'No games yet'
   ru: {
     brandTitle: 'Wizard Chess',
     loaderTitle: 'Wizard Chess',
@@ -473,7 +490,15 @@ export const translations: Record<Language, Translations> = {
     qualityHigh: 'Высокое',
     btnHint: 'Подсказка',
     keyboardShortcuts: 'Горячие клавиши'
-  }
+  },
+    statsTitle: 'Статистика',
+    statsRating: 'Рейтинг Эло',
+    statsRecord: 'В / П / Н',
+    statsStreak: 'Серия (+/-)',
+    statsBestStreak: 'Лучшая серия побед',
+    statsReset: 'Сбросить статистику',
+    statsCaption: 'Эло на каждую сложность ИИ: старт 1200, K=32, соперник играет в силу своего уровня (600-2600). Серия показывает подряд идущие победы (+) или поражения (-).',
+    statsNoGames: 'Партий еще нет'
 };
 
 const STORAGE_KEY = 'wizard_chess_lang';
