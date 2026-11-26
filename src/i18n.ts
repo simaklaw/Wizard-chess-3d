@@ -172,6 +172,13 @@ export interface Translations {
   statsReset: string;
   statsCaption: string;
   statsNoGames: string;
+  // Chess puzzles (mate in one)
+  puzzleTitle: string;
+  puzzleLoad: string;
+  puzzleRestart: string;
+  puzzleProgress: string;
+  puzzleArmed: string;
+  puzzleSolved: string;
 }
 
 export const translations: Record<Language, Translations> = {
@@ -335,7 +342,13 @@ export const translations: Record<Language, Translations> = {
     statsBestStreak: 'Best win streak',
     statsReset: 'Reset statistics',
     statsCaption: 'Elo per AI difficulty: starts at 1200, K=32, the opponent plays at its nominal strength (600-2600). Streak shows consecutive wins (+) or losses (-).',
-    statsNoGames: 'No games yet'
+    statsNoGames: 'No games yet',
+    puzzleTitle: 'Puzzles',
+    puzzleLoad: 'Load puzzle',
+    puzzleRestart: 'Restart',
+    puzzleProgress: 'Solved',
+    puzzleArmed: 'Mate in one: your move!',
+    puzzleSolved: 'Solved! Checkmate delivered.'
   },
   ru: {
     brandTitle: 'Wizard Chess',
@@ -497,7 +510,13 @@ export const translations: Record<Language, Translations> = {
     statsBestStreak: 'Лучшая серия побед',
     statsReset: 'Сбросить статистику',
     statsCaption: 'Эло на каждую сложность ИИ: старт 1200, K=32, соперник играет в силу своего уровня (600-2600). Серия показывает подряд идущие победы (+) или поражения (-).',
-    statsNoGames: 'Партий еще нет'
+    statsNoGames: 'Партий еще нет',
+    puzzleTitle: 'Пазлы',
+    puzzleLoad: 'Загрузить пазл',
+    puzzleRestart: 'Заново',
+    puzzleProgress: 'Решено',
+    puzzleArmed: 'Мат в 1 ход — ваш ход!',
+    puzzleSolved: 'Решено! Мат поставлен.'
   }
 };
 

@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = process.cwd();
+
+test('Chess puzzles: engine exposes scenario APIs used by the puzzle loader', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  assert.ok(engineJs.includes('setupCustomScenario:'), 'engine must expose setupCustomScenario');
+  assert.ok(engineJs.includes('setSinglePlayerSide:'), 'engine must expose setSinglePlayerSide');
+});
+
+test('Chess puzzles: curated mate-in-one scenarios are self-consistent', () => {
+  const pz = fs.readFileSync(path.join(ROOT, 'src/chessPuzzles.ts'), 'utf-8');
+  assert.ok(pz.includes('export const MATE_IN_ONE_PUZZLES'), 'puzzle list must be exported');
+  assert.ok(pz.includes('wizard_chess_puzzles_solved'), 'solved progress must persist');
+  assert.ok(pz.includes('export function loadSolvedPuzzles'), 'loader helper must exist');
+  assert.ok(pz.includes('export function markPuzzleSolved'), 'solver helper must exist');
+  for (const id of ['pawn-backrank-white', 'queen-backrank-white', 'queen-takes-black']) {
+    assert.ok(pz.includes("id: '" + id + "'"), 'puzzle ' + id + ' must exist');
+  }
+  const kings = (pz.match(/type: 'king'/g) || []).length;
+  assert.ok(kings >= 6, 'every puzzle needs both kings, got ' + kings + ' across puzzles');
+});
+
+test('Chess puzzles: drawer UI, wiring, styles and bilingual i18n', () => {
+  const appTsx = fs.readFileSync(path.join(ROOT, 'src/App.tsx'), 'utf-8');
+  const stylesCss = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf-8');
+  const i18nTs = fs.readFileSync(path.join(ROOT, 'src/i18n.ts'), 'utf-8');
+
+  for (const requiredId of ['puzzle-panel', 'puzzle-status', 'btn-puzzle-load', 'btn-puzzle-restart']) {
+    assert.ok(appTsx.includes('id="' + requiredId + '"'), 'puzzle UI is missing #' + requiredId);
+  }
+  assert.ok(appTsx.includes('handleLoadPuzzle'), 'App must load puzzles');
+  assert.ok(appTsx.includes('setupCustomScenario'), 'App must call the engine scenario API');
+  assert.ok(appTsx.includes('markPuzzleSolved'), 'App must persist solved puzzles');
+  assert.ok(appTsx.includes('if (isPuzzleActiveRef.current) return;'), 'puzzle results must not pollute Elo stats');
+
+  assert.ok(stylesCss.includes('.puzzle-status'), 'styles.css must style .puzzle-status');
+  assert.ok(stylesCss.includes('.puzzle-actions'), 'styles.css must style .puzzle-actions');
+
+  assert.ok(i18nTs.includes("puzzleTitle: 'Пазлы'"), 'ru translation for puzzleTitle');
+  assert.ok(i18nTs.includes("puzzleLoad: 'Загрузить пазл'"), 'ru translation for puzzleLoad');
+  assert.ok(i18nTs.includes("puzzleSolved: 'Solved! Checkmate delivered.'"), 'en translation for puzzleSolved');
+});
