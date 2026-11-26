@@ -9,6 +9,7 @@ import {
 } from './i18n.ts';
 import { initYandexSdk } from './yandexSdk.ts';
 import { loadStats, recordGameResult, resetStats, START_RATING } from './chessStats.ts';
+import { MATE_IN_ONE_PUZZLES, loadSolvedPuzzles, markPuzzleSolved, type PuzzlePiece } from './chessPuzzles.ts';
 
 interface MoveRow {
   moveNumber: number;
@@ -224,13 +225,47 @@ export default function App() {
   // Statistics & Elo: record finished games (checkmate, stalemate/draw, flag
   // fall) reported by the engine and refresh the stats card in the drawer.
   const [stats, setStats] = useState(() => loadStats());
+
+  // Puzzles: mate-in-one scenarios loaded via engine setupCustomScenario.
+  const isPuzzleActiveRef = useRef(false);
+  const currentPuzzleRef = useRef<string | null>(null);
+  const [puzzleStatus, setPuzzleStatus] = useState('');
+  const [solvedPuzzles, setSolvedPuzzlesState] = useState<string[]>(() => loadSolvedPuzzles());
   useEffect(() => {
     return onEngineEvent('gameEnded', (payload) => {
       if (payload.gameMode !== 'single') return;
+      if (isPuzzleActiveRef.current) return;
       const updated = recordGameResult(payload.result, payload.difficulty || aiDifficulty);
       setStats(updated);
     });
   }, [aiDifficulty]);
+
+  // Leaving a puzzle (New Game resets the board) clears the puzzle mark.
+  useEffect(() => {
+    const el = document.getElementById('btn-reset');
+    if (!el) return;
+    const clearPuzzle = () => {
+      isPuzzleActiveRef.current = false;
+      currentPuzzleRef.current = null;
+      setPuzzleStatus('');
+    };
+    el.addEventListener('click', clearPuzzle);
+    return () => el.removeEventListener('click', clearPuzzle);
+  }, []);
+
+  // A checkmate while a puzzle is active marks it solved.
+  useEffect(() => {
+    return onEngineEvent('gameEnded', (payload) => {
+      if (!isPuzzleActiveRef.current) return;
+      isPuzzleActiveRef.current = false;
+      const pid = currentPuzzleRef.current;
+      if (payload.result === 'win' && pid) {
+        setSolvedPuzzlesState(markPuzzleSolved(pid));
+        setPuzzleStatus(t.puzzleSolved);
+      }
+      currentPuzzleRef.current = null;
+    });
+  }, [t]);
 
   useEffect(() => {
     const unsubStarted = onEngineEvent('tourStarted', () => setIsTourActive(true));
@@ -361,6 +396,32 @@ export default function App() {
   const handleResetStats = () => {
     resetStats();
     setStats(loadStats());
+  };
+
+  const loadPuzzleByIdx = (idx: number) => {
+    const api = wizardChessRef.current as unknown as {
+      setSinglePlayerSide?: (color: 'w' | 'b') => void;
+      setupCustomScenario?: (pieces: PuzzlePiece[], turn?: 'w' | 'b') => void;
+    } | null;
+    const scenario = MATE_IN_ONE_PUZZLES[idx];
+    if (!api?.setupCustomScenario || !api.setSinglePlayerSide || !scenario) return;
+    api.setSinglePlayerSide(scenario.playerColor);
+    api.setupCustomScenario(scenario.pieces, scenario.playerColor);
+    currentPuzzleRef.current = scenario.id;
+    isPuzzleActiveRef.current = true;
+    setPuzzleStatus(t.puzzleArmed);
+  };
+
+  const handleLoadPuzzle = () => {
+    const solved = loadSolvedPuzzles();
+    const next = MATE_IN_ONE_PUZZLES.findIndex((p) => !solved.includes(p.id));
+    loadPuzzleByIdx(next === -1 ? 0 : next);
+  };
+
+  const handleRestartPuzzle = () => {
+    const pid = currentPuzzleRef.current;
+    const idx = MATE_IN_ONE_PUZZLES.findIndex((p) => p.id === pid);
+    loadPuzzleByIdx(idx === -1 ? 0 : idx);
   };
 
   const handleToggleLanguage = () => {
@@ -518,6 +579,7 @@ export default function App() {
   const recordLine = currentStats.games > 0
     ? '+' + currentStats.wins + ' -' + currentStats.losses + ' =' + currentStats.draws
     : t.statsNoGames;
+  const puzzleIdle = t.puzzleProgress + ': ' + solvedPuzzles.length + ' / ' + MATE_IN_ONE_PUZZLES.length;
 
   return (
     <>
@@ -1122,6 +1184,37 @@ export default function App() {
               </div>
             </div>
           </div>
+
+            {/* Chess puzzles: mate-in-one mini challenges */}
+            <div className="drawer-section" id="puzzle-panel">
+              <div className="drawer-section-header">
+                <span className="drawer-section-icon" aria-hidden="true">&#129513;</span>
+                <span className="drawer-section-title">{t.puzzleTitle}</span>
+              </div>
+              <div className="puzzle-status" id="puzzle-status" role="status">
+                {puzzleStatus || puzzleIdle}
+              </div>
+              <div className="puzzle-actions">
+                <button
+                  type="button"
+                  id="btn-puzzle-load"
+                  className="history-export-btn"
+                  onClick={handleLoadPuzzle}
+                  title={t.puzzleLoad}
+                >
+                  {t.puzzleLoad}
+                </button>
+                <button
+                  type="button"
+                  id="btn-puzzle-restart"
+                  className="history-export-btn"
+                  onClick={handleRestartPuzzle}
+                  title={t.puzzleRestart}
+                >
+                  {t.puzzleRestart}
+                </button>
+              </div>
+            </div>
 
             {/* Statistics & Elo Rating (single player vs AI) */}
             <div className="drawer-section" id="stats-panel">
