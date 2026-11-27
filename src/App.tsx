@@ -9,7 +9,7 @@ import {
 } from './i18n.ts';
 import { initYandexSdk } from './yandexSdk.ts';
 import { loadStats, recordGameResult, resetStats, START_RATING } from './chessStats.ts';
-import { MATE_IN_ONE_PUZZLES, loadSolvedPuzzles, markPuzzleSolved, type PuzzlePiece } from './chessPuzzles.ts';
+import { ALL_PUZZLES, loadSolvedPuzzles, markPuzzleSolved, type PuzzlePiece } from './chessPuzzles.ts';
 
 interface MoveRow {
   moveNumber: number;
@@ -253,17 +253,30 @@ export default function App() {
     return () => el.removeEventListener('click', clearPuzzle);
   }, []);
 
-  // A checkmate while a puzzle is active marks it solved.
+  // A checkmate while a puzzle is active marks it solved (within par moves).
   useEffect(() => {
     return onEngineEvent('gameEnded', (payload) => {
       if (!isPuzzleActiveRef.current) return;
       isPuzzleActiveRef.current = false;
       const pid = currentPuzzleRef.current;
-      if (payload.result === 'win' && pid) {
+      currentPuzzleRef.current = null;
+      if (!pid) return;
+      const scenario = ALL_PUZZLES.find((p) => p.id === pid);
+      if (!scenario) return;
+      if (payload.result !== 'win' || payload.reason !== 'checkmate') {
+        setPuzzleStatus(t.puzzleTryAgain);
+        return;
+      }
+      const rows = wizardChessRef.current?.getMoveHistoryNotation?.() || [];
+      const plies = scenario.playerColor === 'w'
+        ? rows.length
+        : rows.filter((r) => r.black).length;
+      if (plies <= scenario.par) {
         setSolvedPuzzlesState(markPuzzleSolved(pid));
         setPuzzleStatus(t.puzzleSolved);
+      } else {
+        setPuzzleStatus(t.puzzleTryAgain);
       }
-      currentPuzzleRef.current = null;
     });
   }, [t]);
 
@@ -403,7 +416,7 @@ export default function App() {
       setSinglePlayerSide?: (color: 'w' | 'b') => void;
       setupCustomScenario?: (pieces: PuzzlePiece[], turn?: 'w' | 'b') => void;
     } | null;
-    const scenario = MATE_IN_ONE_PUZZLES[idx];
+    const scenario = ALL_PUZZLES[idx];
     if (!api?.setupCustomScenario || !api.setSinglePlayerSide || !scenario) return;
     api.setSinglePlayerSide(scenario.playerColor);
     api.setupCustomScenario(scenario.pieces, scenario.playerColor);
@@ -414,13 +427,13 @@ export default function App() {
 
   const handleLoadPuzzle = () => {
     const solved = loadSolvedPuzzles();
-    const next = MATE_IN_ONE_PUZZLES.findIndex((p) => !solved.includes(p.id));
+    const next = ALL_PUZZLES.findIndex((p) => !solved.includes(p.id));
     loadPuzzleByIdx(next === -1 ? 0 : next);
   };
 
   const handleRestartPuzzle = () => {
     const pid = currentPuzzleRef.current;
-    const idx = MATE_IN_ONE_PUZZLES.findIndex((p) => p.id === pid);
+    const idx = ALL_PUZZLES.findIndex((p) => p.id === pid);
     loadPuzzleByIdx(idx === -1 ? 0 : idx);
   };
 
@@ -579,7 +592,7 @@ export default function App() {
   const recordLine = currentStats.games > 0
     ? '+' + currentStats.wins + ' -' + currentStats.losses + ' =' + currentStats.draws
     : t.statsNoGames;
-  const puzzleIdle = t.puzzleProgress + ': ' + solvedPuzzles.length + ' / ' + MATE_IN_ONE_PUZZLES.length;
+  const puzzleIdle = t.puzzleProgress + ': ' + solvedPuzzles.length + ' / ' + ALL_PUZZLES.length;
 
   return (
     <>

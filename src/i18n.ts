@@ -179,6 +179,7 @@ export interface Translations {
   puzzleProgress: string;
   puzzleArmed: string;
   puzzleSolved: string;
+  puzzleTryAgain: string;
 }
 
 export const translations: Record<Language, Translations> = {
@@ -348,7 +349,8 @@ export const translations: Record<Language, Translations> = {
     puzzleRestart: 'Restart',
     puzzleProgress: 'Solved',
     puzzleArmed: 'Mate in one: your move!',
-    puzzleSolved: 'Solved! Checkmate delivered.'
+    puzzleSolved: 'Solved! Checkmate delivered.',
+    puzzleTryAgain: 'Not this time: reload the puzzle and try again.'
   },
   ru: {
     brandTitle: 'Wizard Chess',
@@ -516,7 +518,8 @@ export const translations: Record<Language, Translations> = {
     puzzleRestart: 'Заново',
     puzzleProgress: 'Решено',
     puzzleArmed: 'Мат в 1 ход — ваш ход!',
-    puzzleSolved: 'Решено! Мат поставлен.'
+    puzzleSolved: 'Решено! Мат поставлен.',
+    puzzleTryAgain: 'Не в этот раз: перезагрузи пазл и попробуй снова.'
   }
 };
 

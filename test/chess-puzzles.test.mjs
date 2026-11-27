@@ -11,17 +11,21 @@ test('Chess puzzles: engine exposes scenario APIs used by the puzzle loader', ()
   assert.ok(engineJs.includes('setSinglePlayerSide:'), 'engine must expose setSinglePlayerSide');
 });
 
-test('Chess puzzles: curated mate-in-one scenarios are self-consistent', () => {
+test('Chess puzzles: curated scenarios (mate in 1 and mate in 2) are self-consistent', () => {
   const pz = fs.readFileSync(path.join(ROOT, 'src/chessPuzzles.ts'), 'utf-8');
-  assert.ok(pz.includes('export const MATE_IN_ONE_PUZZLES'), 'puzzle list must be exported');
+  assert.ok(pz.includes('export const MATE_IN_ONE_PUZZLES'), 'mate-in-1 list must be exported');
+  assert.ok(pz.includes('export const MATE_IN_TWO_PUZZLES'), 'mate-in-2 list must be exported');
+  assert.ok(pz.includes('export const ALL_PUZZLES'), 'combined list must be exported');
   assert.ok(pz.includes('wizard_chess_puzzles_solved'), 'solved progress must persist');
   assert.ok(pz.includes('export function loadSolvedPuzzles'), 'loader helper must exist');
   assert.ok(pz.includes('export function markPuzzleSolved'), 'solver helper must exist');
-  for (const id of ['pawn-backrank-white', 'queen-backrank-white', 'queen-takes-black']) {
+  for (const id of ['pawn-backrank-white', 'queen-backrank-white', 'queen-takes-black', 'king-queen-corner', 'king-queen-back']) {
     assert.ok(pz.includes("id: '" + id + "'"), 'puzzle ' + id + ' must exist');
   }
+  assert.ok(pz.split('par: 1').length - 1 === 3, 'three mate-in-1 puzzles');
+  assert.ok(pz.split('par: 2').length - 1 === 2, 'two mate-in-2 puzzles');
   const kings = (pz.match(/type: 'king'/g) || []).length;
-  assert.ok(kings >= 6, 'every puzzle needs both kings, got ' + kings + ' across puzzles');
+  assert.ok(kings >= 10, 'every puzzle needs both kings, got ' + kings + ' across puzzles');
 });
 
 test('Chess puzzles: drawer UI, wiring, styles and bilingual i18n', () => {
@@ -36,6 +40,8 @@ test('Chess puzzles: drawer UI, wiring, styles and bilingual i18n', () => {
   assert.ok(appTsx.includes('setupCustomScenario'), 'App must call the engine scenario API');
   assert.ok(appTsx.includes('markPuzzleSolved'), 'App must persist solved puzzles');
   assert.ok(appTsx.includes('if (isPuzzleActiveRef.current) return;'), 'puzzle results must not pollute Elo stats');
+  assert.ok(appTsx.includes('ALL_PUZZLES.find((p) => p.id === pid)'), 'par check must look up the active scenario');
+  assert.ok(appTsx.includes('getMoveHistoryNotation'), 'player plies must be counted from the history');
 
   assert.ok(stylesCss.includes('.puzzle-status'), 'styles.css must style .puzzle-status');
   assert.ok(stylesCss.includes('.puzzle-actions'), 'styles.css must style .puzzle-actions');
@@ -43,4 +49,6 @@ test('Chess puzzles: drawer UI, wiring, styles and bilingual i18n', () => {
   assert.ok(i18nTs.includes("puzzleTitle: 'Пазлы'"), 'ru translation for puzzleTitle');
   assert.ok(i18nTs.includes("puzzleLoad: 'Загрузить пазл'"), 'ru translation for puzzleLoad');
   assert.ok(i18nTs.includes("puzzleSolved: 'Solved! Checkmate delivered.'"), 'en translation for puzzleSolved');
+  assert.ok(i18nTs.includes('puzzleTryAgain'), 'i18n must define puzzleTryAgain');
+  assert.ok(i18nTs.includes("puzzleTryAgain: 'Не в этот раз"), 'ru translation for puzzleTryAgain');
 });
