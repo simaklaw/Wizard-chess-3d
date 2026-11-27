@@ -1,0 +1,41 @@
+name: yandex-zip
+
+# Manual build of the Yandex Games submission ZIP. Yandex Games hosts the
+# game as a static archive (index.html at the archive root), so a plain
+# production `vite build` output zipped as-is is exactly what moderation
+# expects. Nothing is committed; the archive is provided as a run artifact.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: yandex-zip-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zip:
+    name: Yandex Games ZIP
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build web assets
+        run: npx vite build
+
+      - name: Pack dist as submission ZIP
+        run: cd dist && zip -qr ../wizard-chess-yandex.zip . && cd .. && unzip -l wizard-chess-yandex.zip | head -n 20
+
+      - name: Upload Yandex Games ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wizard-chess-yandex-zip
+          path: wizard-chess-yandex.zip
+          retention-days: 30
