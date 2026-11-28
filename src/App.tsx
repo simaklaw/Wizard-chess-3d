@@ -422,7 +422,7 @@ export default function App() {
     api.setupCustomScenario(scenario.pieces, scenario.playerColor);
     currentPuzzleRef.current = scenario.id;
     isPuzzleActiveRef.current = true;
-    setPuzzleStatus(t.puzzleArmed);
+    setPuzzleStatus(scenario.par === 2 ? t.puzzleArmed2 : t.puzzleArmed);
   };
 
   const handleLoadPuzzle = () => {
