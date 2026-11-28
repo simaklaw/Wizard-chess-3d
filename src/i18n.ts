@@ -350,7 +350,7 @@ export const translations: Record<Language, Translations> = {
     puzzleRestart: 'Restart',
     puzzleProgress: 'Solved',
     puzzleArmed: 'Mate in one: your move!',
-    puzzleArmed2: 'Mate in two: your move!'
+    puzzleArmed2: 'Mate in two: your move!',
     puzzleSolved: 'Solved! Checkmate delivered.',
     puzzleTryAgain: 'Not this time: reload the puzzle and try again.'
   },
@@ -520,7 +520,7 @@ export const translations: Record<Language, Translations> = {
     puzzleRestart: 'Заново',
     puzzleProgress: 'Решено',
     puzzleArmed: 'Мат в 1 ход — ваш ход!',
-    puzzleArmed2: 'Мат в 2 хода — ваш ход!'
+    puzzleArmed2: 'Мат в 2 хода — ваш ход!',
     puzzleSolved: 'Решено! Мат поставлен.',
     puzzleTryAgain: 'Не в этот раз: перезагрузи пазл и попробуй снова.'
   }
