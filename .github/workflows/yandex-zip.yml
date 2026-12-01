@@ -6,6 +6,10 @@ name: yandex-zip
 # expects. Nothing is committed; the archive is provided as a run artifact.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/yandex-zip.yml"
 
 concurrency:
   group: yandex-zip-${{ github.ref }}

@@ -5,6 +5,10 @@ name: android
 # workflow cannot drift from the web build and touches no other CI job.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android.yml"
 
 concurrency:
   group: android-${{ github.ref }}
