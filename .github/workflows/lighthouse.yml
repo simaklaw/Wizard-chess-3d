@@ -7,6 +7,12 @@ concurrency:
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "index.html"
+      - ".github/workflows/lighthouse.yml"
 
 jobs:
   lighthouse:
