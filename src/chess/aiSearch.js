@@ -148,6 +148,8 @@ export function orderMoves(state, moves) {
     .map((entry) => entry.m);
 }
 
+const MAX_CHECK_EXTENSION_PLY = 10;
+
 let nodeCount = 0;
 let nodeLimit = DEFAULT_NODE_LIMIT;
 
@@ -169,6 +171,12 @@ function quiescence(state, alpha, beta, qdepth) {
 
 function negamax(state, depth, alpha, beta, ply) {
   nodeCount++;
+  // Check extension at the horizon: a side in check must see its evasions (or
+  // its own mate) instead of standing pat, otherwise mates are invisible at
+  // depths 1-3. Bounded by ply so perpetual-check chains cannot run away.
+  if (depth <= 0 && ply < MAX_CHECK_EXTENSION_PLY && isKingInCheck(state, state.turn)) {
+    depth = 1;
+  }
   if (nodeCount > nodeLimit || depth <= 0) {
     return quiescence(state, alpha, beta, 0);
   }

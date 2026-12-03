@@ -75,3 +75,34 @@ test('node limit keeps the search bounded and still returns a move', () => {
   assert.ok(move, 'search must degrade gracefully under a node cap');
   assert.ok(nodes <= 2500, `node budget must be respected, got ${nodes}`);
 });
+
+// Regression: negamax used to cut off at depth 0 BEFORE detecting mate, so at
+// depths 1-3 the AI could not see a quiet-move mate-in-1 against itself.
+import { legalMoves as rulesLegalMoves, makeMove as rulesMakeMove, isKingInCheck as rulesIsKingInCheck } from '../src/chess/rules.js';
+const searchBest = searchBestMove;
+
+const mateIn1Exists = (s) =>
+  rulesLegalMoves(s).some((m) => {
+    const n = rulesMakeMove(s, m);
+    return rulesLegalMoves(n).length === 0 && rulesIsKingInCheck(n, n.turn);
+  });
+
+for (const depth of [2, 3]) {
+  test(`AI depth ${depth} avoids walking into a back-rank mate-in-1`, () => {
+    // Black king g8 with f7,g7,h7 pawns; white Ra1 threatens Ra8#.
+    const s = fenToState('6k1/5ppp/8/8/8/8/8/R3K3 b - - 0 1');
+    const { move } = searchBest(s, { depth, jitter: 0 });
+    assert.ok(move, 'a move must be returned');
+    assert.equal(mateIn1Exists(rulesMakeMove(s, move)), false, 'chosen move must not allow mate in 1');
+  });
+}
+
+test('AI depth 1 finds its own mate-in-1 (check extension at the horizon)', () => {
+  // White to move: Ra8# is mate.
+  const s = fenToState('6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1');
+  const { move, score } = searchBest(s, { depth: 1, jitter: 0 });
+  const next = rulesMakeMove(s, move);
+  assert.ok(rulesLegalMoves(next).length === 0 && rulesIsKingInCheck(next, next.turn));
+  // Before the fix the horizon returned a static eval (~190) instead of a mate score.
+  assert.ok(score > 90000, 'mate must be scored as a mate, got ' + score);
+});
