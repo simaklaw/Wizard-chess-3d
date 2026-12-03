@@ -2553,9 +2553,11 @@ export function initWizardChess() {
       const castling = { w: {}, b: {} };
       for (const color of ['w', 'b']) {
         const home = color === 'w' ? 7 : 0;
+        const king = boardState[home].find((p) => p && p.type === 'king' && p.color === color);
+        if (!king || king.hasMoved) continue; // a king that moved forfeits both rights
         for (let c = 0; c < 8; c++) {
           const p = boardState[home][c];
-          if (p && !p.hasMoved && (p.type === 'k' || p.type === 'r')) {
+          if (p && p.type === 'rook' && p.color === color && !p.hasMoved) {
             castling[color][c] = true;
           }
         }
@@ -3520,100 +3522,59 @@ export function initWizardChess() {
     }
 
 
+    /**
+     * Legal moves come from the pure rules core (src/chess/rules.js) — the
+     * single, tested source of truth (castling incl. Chess960, en passant,
+     * pins, checks). The engine only maps core moves to its UI shape:
+     * { r, c, capture, isEnPassant?, capturedPawnR?, capturedPawnC?,
+     *   castle?, rookFromC?, rookToC? }. Promotions collapse to one entry per
+     * destination (the piece is picked later from the UI preference).
+     */
+    function coreLegalMovesFor(color) {
+      const state = buildCoreState(color);
+      // En passant is only available to the side that did NOT just double-push.
+      if (enPassantTarget && enPassantTarget.color === color) state.ep = null;
+      return coreLegalMoves(state);
+    }
+
+    function toUiMove(m) {
+      const ui = { r: m.to.r, c: m.to.c, capture: Boolean(m.capture || m.isEnPassant) };
+      if (m.isEnPassant) {
+        ui.isEnPassant = true;
+        ui.capturedPawnR = m.from.r;
+        ui.capturedPawnC = m.to.c;
+      }
+      if (m.castle) {
+        ui.castle = m.castle;
+        ui.rookFromC = m.castleRookFrom;
+        ui.rookToC = m.castleRookTo;
+      }
+      return ui;
+    }
+
     function getLegalMovesForPiece(r, c) {
       const piece = boardState[r][c];
       if (!piece) return [];
-      const pseudo = getPseudoMovesForPiece(r, c, boardState);
-      const legal = [];
-      for (const m of pseudo) {
-        const savedTarget = boardState[m.r][m.c];
-        let savedEpPawn = null;
-        if (m.isEnPassant) {
-          savedEpPawn = boardState[m.capturedPawnR][m.capturedPawnC];
-          boardState[m.capturedPawnR][m.capturedPawnC] = null;
-        }
-        boardState[m.r][m.c] = piece;
-        boardState[r][c] = null;
-        const inCheck = isKingInCheck(piece.color, boardState);
-        boardState[r][c] = piece;
-        boardState[m.r][m.c] = savedTarget;
-        if (m.isEnPassant) {
-          boardState[m.capturedPawnR][m.capturedPawnC] = savedEpPawn;
-        }
-        if (!inCheck) legal.push(m);
+      const seen = new Set();
+      const result = [];
+      for (const m of coreLegalMovesFor(piece.color)) {
+        if (m.from.r !== r || m.from.c !== c) continue;
+        const key = m.to.r + ',' + m.to.c + (m.castle ? ',castle' : '');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        result.push(toUiMove(m));
       }
-
-      // Castling (Kingside O-O to c=6, Queenside O-O-O to c=2)
-      const homeRow = piece.color === 'w' ? 7 : 0;
-      if (
-        piece.type === 'king' &&
-        !piece.hasMoved &&
-        r === homeRow &&
-        c === 4 &&
-        !isKingInCheck(piece.color, boardState)
-      ) {
-        // Kingside (O-O: King e->g [4->6], Rook h->f [7->5])
-        const kRook = boardState[homeRow][7];
-        if (
-          kRook &&
-          kRook.type === 'rook' &&
-          kRook.color === piece.color &&
-          !kRook.hasMoved &&
-          !boardState[homeRow][5] &&
-          !boardState[homeRow][6]
-        ) {
-          boardState[homeRow][5] = piece;
-          boardState[homeRow][4] = null;
-          const checkF = isKingInCheck(piece.color, boardState);
-          boardState[homeRow][6] = piece;
-          boardState[homeRow][5] = null;
-          const checkG = isKingInCheck(piece.color, boardState);
-          boardState[homeRow][4] = piece;
-          boardState[homeRow][6] = null;
-          if (!checkF && !checkG) {
-            legal.push({ r: homeRow, c: 6, capture: false, castle: 'k', rookFromC: 7, rookToC: 5 });
-          }
-        }
-        // Queenside (O-O-O: King e->c [4->2], Rook a->d [0->3])
-        const qRook = boardState[homeRow][0];
-        if (
-          qRook &&
-          qRook.type === 'rook' &&
-          qRook.color === piece.color &&
-          !qRook.hasMoved &&
-          !boardState[homeRow][1] &&
-          !boardState[homeRow][2] &&
-          !boardState[homeRow][3]
-        ) {
-          boardState[homeRow][3] = piece;
-          boardState[homeRow][4] = null;
-          const checkD = isKingInCheck(piece.color, boardState);
-          boardState[homeRow][2] = piece;
-          boardState[homeRow][3] = null;
-          const checkC = isKingInCheck(piece.color, boardState);
-          boardState[homeRow][4] = piece;
-          boardState[homeRow][2] = null;
-          if (!checkD && !checkC) {
-            legal.push({ r: homeRow, c: 2, capture: false, castle: 'q', rookFromC: 0, rookToC: 3 });
-          }
-        }
-      }
-
-      return legal;
+      return result;
     }
 
     function getAllLegalMoves(color) {
       const all = [];
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const p = boardState[r][c];
-          if (p && p.color === color) {
-            const moves = getLegalMovesForPiece(r, c);
-            for (const m of moves) {
-              all.push({ fromR: r, fromC: c, toR: m.r, toC: m.c, capture: m.capture });
-            }
-          }
-        }
+      const seen = new Set();
+      for (const m of coreLegalMovesFor(color)) {
+        const key = m.from.r + ',' + m.from.c + ',' + m.to.r + ',' + m.to.c;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        all.push({ fromR: m.from.r, fromC: m.from.c, toR: m.to.r, toC: m.to.c, capture: Boolean(m.capture || m.isEnPassant) });
       }
       return all;
     }
@@ -4269,14 +4230,21 @@ export function initWizardChess() {
       // the board has been mutated by the animation callback.
       const coreStateBefore = buildCoreState(currentTurn);
 
-      const targetOnDest = boardState[toR]?.[toC];
-      // Strictly forbid friendly fire (a piece can never move onto or attack a piece of the same color)
-      if (targetOnDest && targetOnDest.color === piece.color) {
+      const legalForPiece = getLegalMovesForPiece(fromR, fromC);
+      // A Chess960 king step can coincide with castling (e.g. Kb1-c1 vs O-O-O):
+      // the plain move wins unless the caller asks for the castle explicitly.
+      const legalMove = options.castle
+        ? legalForPiece.find((m) => m.r === toR && m.c === toC && m.castle)
+        : legalForPiece.find((m) => m.r === toR && m.c === toC);
+      if (!legalMove) {
         return false;
       }
-
-      const legalForPiece = getLegalMovesForPiece(fromR, fromC);
-      if (!legalForPiece.some((m) => m.r === toR && m.c === toC)) {
+      // Castling is the only legal "move onto a friendly piece" (Chess960: the
+      // king may land on its own rook's square); it is never a capture.
+      const castleInfo = legalMove.castle ? legalMove : null;
+      const targetOnDest = castleInfo ? null : boardState[toR]?.[toC];
+      // Strictly forbid friendly fire (a piece can never move onto or attack a piece of the same color)
+      if (targetOnDest && targetOnDest.color === piece.color) {
         return false;
       }
 
@@ -4355,9 +4323,10 @@ export function initWizardChess() {
       playPieceClip(piece, 'Move', true, 0.10);
 
       // Detect Castling (King moves 2 files horizontally: e1->g1/c1 or e8->g8/c8) and animate the Rook simultaneously
-      const isCastling = piece.type === 'king' && fromR === toR && Math.abs(toC - fromC) === 2;
-      const castleRookFromC = isCastling ? (toC > fromC ? 7 : 0) : -1;
-      const castleRookToC = isCastling ? (toC > fromC ? 5 : 3) : -1;
+      // Rook files come from the rules core, so Chess960 layouts castle correctly.
+      const isCastling = Boolean(castleInfo);
+      const castleRookFromC = isCastling ? castleInfo.rookFromC : -1;
+      const castleRookToC = isCastling ? castleInfo.rookToC : -1;
       const castleRook = isCastling ? boardState[fromR][castleRookFromC] : null;
       const castleRookStartPos = castleRook ? boardToWorld(fromR, castleRookFromC) : null;
       const castleRookEndPos = castleRook ? boardToWorld(fromR, castleRookToC) : null;
@@ -4678,14 +4647,16 @@ export function initWizardChess() {
 
       function finishMove() {
         resetBystandersToHome();
+        // Clear both origins first: in Chess960 the king may land on the rook's
+        // square (or the rook on the king's), so order matters.
         boardState[fromR][fromC] = null;
+        if (isCastling && castleRook) boardState[fromR][castleRookFromC] = null;
         boardState[toR][toC] = piece;
         piece.r = toR;
         piece.c = toC;
         piece.hasMoved = true;
 
         if (isCastling && castleRook) {
-          boardState[fromR][castleRookFromC] = null;
           boardState[fromR][castleRookToC] = castleRook;
           castleRook.r = fromR;
           castleRook.c = castleRookToC;
@@ -4761,6 +4732,7 @@ export function initWizardChess() {
           const coreMove = coreLegalMoves(coreStateBefore).find((m) =>
             m.from.r === fromR && m.from.c === fromC &&
             m.to.r === toR && m.to.c === toC &&
+            Boolean(m.castle) === isCastling &&
             (!m.promotion || m.promotion === promoChar)
           );
           if (coreMove) {
@@ -5133,7 +5105,8 @@ export function initWizardChess() {
         toR: coreMove.to.r,
         toC: coreMove.to.c,
         promotion: coreMove.promotion || null,
-        capture: Boolean(coreMove.capture || coreMove.isEnPassant)
+        capture: Boolean(coreMove.capture || coreMove.isEnPassant),
+        castle: Boolean(coreMove.castle)
       };
     }
 
@@ -5242,6 +5215,7 @@ export function initWizardChess() {
       const aiPromotion = chosen.promotion
         ? { promotion: PROMO_CORE_TO_TYPE[chosen.promotion] || 'queen' }
         : {};
+      if (chosen.castle) aiPromotion.castle = true;
       return executeChessMove(chosen.fromR, chosen.fromC, chosen.toR, chosen.toC, aiPromotion);
     }
 
@@ -6094,7 +6068,7 @@ export function initWizardChess() {
             (m.castle && m.r === clickedR && m.rookFromC === clickedC)
         );
         if (move) {
-          executeChessMove(selectedSquare.r, selectedSquare.c, move.r, move.c);
+          executeChessMove(selectedSquare.r, selectedSquare.c, move.r, move.c, move.castle && move.rookFromC === clickedC && !(move.r === clickedR && move.c === clickedC) ? { castle: true } : {});
           return;
         }
       }

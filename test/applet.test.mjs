@@ -291,7 +291,7 @@ test('En Passant, Pawn Promotion, and Disambiguated Algebraic Notation are verif
   // 1. En Passant
   assert.ok(engineJs.includes('let enPassantTarget = null;'), 'engine must declare enPassantTarget');
   assert.ok(engineJs.includes('isEnPassant: true'), 'getPseudoMovesForPiece must generate isEnPassant moves');
-  assert.ok(engineJs.includes('savedEpPawn = boardState[m.capturedPawnR][m.capturedPawnC];'), 'getLegalMovesForPiece must simulate en passant during check verification');
+  assert.ok(engineJs.includes('function coreLegalMovesFor(color)') && !engineJs.includes('savedEpPawn'), 'getLegalMovesForPiece must be backed by the rules core (en passant, pins and checks come from rules.js)');
   assert.ok(engineJs.includes('boardState[enPassantTarget.pawnR][enPassantTarget.pawnC] = null;'), 'finishMove must remove captured en passant pawn');
   assert.ok(engineJs.includes('enPassantTarget: enPassantTarget ? { ...enPassantTarget } : null'), 'captureBoardSnapshot must save enPassantTarget');
 
