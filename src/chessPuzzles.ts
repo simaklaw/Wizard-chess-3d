@@ -75,13 +75,14 @@ export const MATE_IN_TWO_PUZZLES: PuzzleScenario[] = [
     ]
   },
   {
-    // 1.Kg6 Kg8 2.Qf8# (or immediately 1.Qf8# through the g8 gap).
+    // Black king boxed in by its own pawns: White (Ke8, Qd5) has no mate in
+    // one but a forced mate in two (verified by test/chess-puzzles.test.mjs).
     id: 'king-queen-back',
     playerColor: 'w',
     par: 2,
     pieces: [
-      { type: 'king', color: 'w', r: 1, c: 6 },
-      { type: 'queen', color: 'w', r: 2, c: 5 },
+      { type: 'king', color: 'w', r: 0, c: 4 },
+      { type: 'queen', color: 'w', r: 3, c: 3 },
       { type: 'king', color: 'b', r: 0, c: 7 },
       { type: 'pawn', color: 'b', r: 1, c: 6 },
       { type: 'pawn', color: 'b', r: 1, c: 7 }

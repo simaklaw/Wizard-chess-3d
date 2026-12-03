@@ -18,8 +18,20 @@ const CORE_TO_ENGINE_TYPE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q:
 const PROMO_TO_ENGINE = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
 
 const RESULT_PATTERN = /^(1-0|0-1|1\/2-1\/2|\*)$/;
-const CASTLING_PATTERN = /^(O-O-O|0-0-0|O-O|0-0)$/i;
+const CASTLING_PATTERN = /^(O-O-O|0-0-0|O-O|0-0)[+#!?]*$/i;
 const UCI_PATTERN = /^([a-h])([1-8])[-x]?([a-h])([1-8])(?:=?([qrbnQRBN]))?$/;
+
+/** Removes (possibly nested) parenthesised variations. */
+function stripVariations(text) {
+  let depth = 0;
+  let out = '';
+  for (const ch of text) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    else if (depth === 0) out += ch;
+  }
+  return out;
+}
 
 /** Strips PGN headers, comments, NAGs, variations and move numbers. */
 function tokenizeNotation(notationText) {
@@ -27,9 +39,9 @@ function tokenizeNotation(notationText) {
     .replace(/\[[^\]]*\]/g, ' ')
     .replace(/\{[^}]*\}/g, ' ')
     .replace(/;[^\n]*/g, ' ')
-    .replace(/\([^)]*\)/g, ' ');
+    .replace(/\$\d+/g, ' ');
 
-  return cleaned
+  return stripVariations(cleaned)
     .split(/\s+/)
     .map((t) => t.replace(/^\d+\.+/g, '').trim())
     .filter((t) => t && !RESULT_PATTERN.test(t) && !/^\d+\.?$/.test(t));
@@ -99,6 +111,10 @@ function findSanMove(state, moves, rawTok) {
 
   for (const m of moves) {
     if (m.to.r !== toR || m.to.c !== toC) continue;
+    // An explicit "=N" must match the promotion piece; without "=" the move
+    // is accepted only as the default queen promotion (or a non-promotion).
+    if (m.promotion && m.promotion !== (promotion || 'q')) continue;
+    if (!m.promotion && promotion) continue;
     if (requiresCapture && !(m.capture || m.isEnPassant)) continue;
     if (disambigC !== null && m.from.c !== disambigC) continue;
     if (disambigR !== null && m.from.r !== disambigR) continue;
