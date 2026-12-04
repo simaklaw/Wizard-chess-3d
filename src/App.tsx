@@ -765,6 +765,7 @@ export default function App() {
       <aside
         ref={drawerRef}
         id="side-drawer"
+        inert={!drawerOpen}
         className={`side-drawer ${drawerOpen ? 'open' : ''}`}
         role="dialog"
         aria-modal="true"
@@ -1211,7 +1212,6 @@ export default function App() {
                 )}
               </div>
             </div>
-          </div>
 
             {/* Chess puzzles: mate-in-one mini challenges */}
             <div className="drawer-section" id="puzzle-panel">
@@ -1279,6 +1279,7 @@ export default function App() {
                 {t.statsReset}
               </button>
             </div>
+          </div>
 
           {/* =========================================================================
              TAB PANEL 2: BOARD (Tactile Stone Textures & Materials)

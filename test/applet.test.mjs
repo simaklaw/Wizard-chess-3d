@@ -511,7 +511,9 @@ test('PGN export: engine builder, headers, result and UI download button', () =>
 test('Offline mode: service worker caches the app shell and registration is wired', () => {
   const swJs = fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf-8');
   const mainTsx = fs.readFileSync(path.join(ROOT, 'src/main.tsx'), 'utf-8');
-  assert.ok(swJs.includes("const CACHE_NAME = 'wizard-chess-offline-v1'"), 'service worker must use a named cache');
+  assert.ok(swJs.includes("const BUILD_ID = '__BUILD_ID__'"), 'service worker cache must be versioned per build');
+  assert.ok(swJs.includes('const CACHE_NAME = `wizard-chess-${BUILD_ID}`'), 'service worker must use a per-build named cache');
+  assert.ok(fs.readFileSync(path.join(ROOT, 'vite.config.ts'), 'utf-8').includes('__BUILD_ID__'), 'vite must stamp the build id into sw.js');
   assert.ok(swJs.includes("addEventListener('fetch'"), 'service worker must intercept fetch');
   assert.ok(swJs.includes("request.mode === 'navigate'"), 'navigation requests must fall back to the cached shell');
   assert.ok(swJs.includes('skipWaiting'), 'new service worker must activate immediately');
@@ -555,4 +557,24 @@ test('AI/engine race guards: epoch invalidation, worker lifecycle, frozen clocks
   assert.ok(engineJs.includes("worker.addEventListener('error'"), 'worker load/runtime errors must be handled');
   assert.ok(engineJs.includes('function dropAiWorker('), 'timed-out/failed workers must be terminated');
   assert.ok(/if \(previewingPly !== null\) return;[^\n]*\n\s+if \(currentTurn === 'w'\)/.test(engineJs), 'clocks must not tick while previewing history');
+});
+
+
+test('UI a11y/layout: puzzles+stats live inside the game tab, closed drawer is inert, PNG icons exist', () => {
+  const appTsx = fs.readFileSync(path.join(ROOT, 'src/App.tsx'), 'utf-8');
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf-8');
+  const gameStart = appTsx.indexOf('id="panel-game"');
+  const boardStart = appTsx.indexOf('id="panel-board"');
+  assert.ok(gameStart > 0 && boardStart > gameStart);
+  const gameBlock = appTsx.slice(gameStart, boardStart);
+  assert.ok(gameBlock.includes('id="puzzle-panel"') && gameBlock.includes('id="stats-panel"'), 'puzzles and stats must be inside #panel-game');
+  assert.ok(appTsx.includes('inert={!drawerOpen}'), 'closed drawer must be inert');
+  assert.ok(css.includes('height: 100dvh'), 'use dynamic viewport height on mobile');
+  assert.ok(/\.side-drawer \{[^}]*visibility: hidden/.test(css), 'closed drawer must be visibility:hidden');
+  assert.ok(css.includes('@media (pointer: coarse)'), 'coarse pointers need 44px targets');
+  for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) {
+    assert.ok(fs.existsSync(path.join(ROOT, 'public', f)), `missing ${f}`);
+  }
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/manifest.webmanifest'), 'utf-8'));
+  assert.ok(manifest.icons.some((i) => i.type === 'image/png' && i.sizes === '512x512'), 'manifest needs a PNG 512 icon');
 });
