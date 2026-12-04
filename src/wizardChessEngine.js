@@ -65,6 +65,12 @@ export function initWizardChess() {
         throw e;
       }
     })();
+    // Everything that must be undone on dispose (global listeners, subscriptions).
+    const teardownFns = [];
+    function listen(target, type, handler, options) {
+      target.addEventListener(type, handler, options);
+      teardownFns.push(() => target.removeEventListener(type, handler, options));
+    }
     // GPU context loss (backgrounded mobile tab, driver reset): textures and render
     // targets are gone. preventDefault() keeps the restore path possible, but the
     // safe recovery is a reload (the game auto-saves every move).
@@ -92,7 +98,7 @@ export function initWizardChess() {
       const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
       reducedMotionVfx = Boolean(motionQuery && motionQuery.matches);
       if (motionQuery && typeof motionQuery.addEventListener === 'function') {
-        motionQuery.addEventListener("change", (ev) => { reducedMotionVfx = ev.matches; });
+        listen(motionQuery, 'change', (ev) => { reducedMotionVfx = ev.matches; });
       }
     } catch (err) { reducedMotionVfx = false; }
 
@@ -198,10 +204,10 @@ export function initWizardChess() {
       lockedAxis: null // 'x' | 'y' | null
     };
 
-    window.addEventListener('keydown', (e) => {
+    listen(window, 'keydown', (e) => {
       if (e.key === 'Shift') isShiftKeyDown = true;
     });
-    window.addEventListener('keyup', (e) => {
+    listen(window, 'keyup', (e) => {
       if (e.key === 'Shift') {
         isShiftKeyDown = false;
         shiftDragState.lockedAxis = null;
@@ -231,7 +237,7 @@ export function initWizardChess() {
       { capture: true }
     );
 
-    window.addEventListener('pointerup', () => {
+    listen(window, 'pointerup', () => {
       shiftDragState.active = false;
       shiftDragState.lockedAxis = null;
     });
@@ -1519,44 +1525,91 @@ export function initWizardChess() {
     async function loadAllAssets() {
       const loaderBar = document.getElementById('loader-bar');
       const loaderText = document.getElementById('loader-text');
-      const totalItems = PIECE_TYPES.length + 1;
+
+      // --- Streaming asset pipeline -------------------------------------------------
+      // All models download in parallel as plain .glb.gz, are gunzipped with the
+      // native DecompressionStream (fflate as a lazy fallback for old browsers) and
+      // parsed one by one. Progress is weighted by bytes, not by item count.
+      const MODEL_NAMES = ['option8_cathedral', ...PIECE_TYPES.map((t) => `${t}_white`)];
+      const byteProgress = new Map(); // name -> { received, total }
+      let parsedCount = 0;
+      let lastLabel = '';
+
+      function renderProgress() {
+        let received = 0;
+        let total = 0;
+        for (const v of byteProgress.values()) { received += v.received; total += v.total; }
+        const dl = total > 0 ? Math.min(1, received / total) : 0;
+        const parse = parsedCount / MODEL_NAMES.length;
+        const pct = Math.min(100, Math.round((dl * 0.7 + parse * 0.3) * 100));
+        if (loaderBar) {
+          loaderBar.style.width = `${pct}%`;
+          const bar = loaderBar.parentElement;
+          if (bar) bar.setAttribute('aria-valuenow', String(pct));
+        }
+        if (loaderText && lastLabel) loaderText.textContent = lastLabel;
+      }
+
+      async function gunzip(chunks) {
+        const blob = new Blob(chunks);
+        // Some hosts/dev servers send *.gz with Content-Encoding: gzip, so the browser
+        // has already inflated it. Sniff the magic bytes instead of assuming.
+        const head = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+        const isGzip = head[0] === 0x1f && head[1] === 0x8b;
+        if (!isGzip) return blob.arrayBuffer();
+        if (typeof DecompressionStream === 'function') {
+          const stream = blob.stream().pipeThrough(new DecompressionStream('gzip'));
+          return new Response(stream).arrayBuffer();
+        }
+        const { gunzipSync } = await import('fflate');
+        const out = gunzipSync(new Uint8Array(await blob.arrayBuffer()));
+        return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+      }
+
+      async function fetchGlb(baseName) {
+        const res = await fetch(`./assets/glb/${baseName}.glb.gz`);
+        if (!res.ok) throw new Error(`Failed to fetch ${baseName} (HTTP ${res.status})`);
+        const state = { received: 0, total: Number(res.headers.get('content-length')) || 0 };
+        byteProgress.set(baseName, state);
+        const chunks = [];
+        if (res.body && typeof res.body.getReader === 'function') {
+          const reader = res.body.getReader();
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            state.received += value.byteLength;
+            if (state.total < state.received) state.total = state.received;
+            renderProgress();
+          }
+        } else {
+          const buf = new Uint8Array(await res.arrayBuffer());
+          chunks.push(buf);
+          state.received = state.total = buf.byteLength;
+        }
+        state.total = state.received;
+        renderProgress();
+        return gunzip(chunks);
+      }
+
+      const pendingFetches = new Map();
+      for (const name of MODEL_NAMES) {
+        const promise = fetchGlb(name);
+        promise.catch(() => {}); // surfaced where it is awaited; avoids unhandled-rejection noise
+        pendingFetches.set(name, promise);
+      }
 
       async function loadGltfModel(baseName) {
-        let arrayBuffer = null;
-        try {
-          const resB64 = await fetch(`./assets/glb/${baseName}.glb.gz.b64`);
-          if (resB64.ok) {
-            const b64Text = (await resB64.text()).trim();
-            if (b64Text.length > 64) {
-              const binStr = atob(b64Text);
-              const gzBytes = new Uint8Array(binStr.length);
-              for (let i = 0; i < binStr.length; i++) {
-                gzBytes[i] = binStr.charCodeAt(i);
-              }
-              const ds = new DecompressionStream('gzip');
-              const stream = new Blob([gzBytes]).stream().pipeThrough(ds);
-              arrayBuffer = await new Response(stream).arrayBuffer();
-            }
-          }
-        } catch (e) {}
-
-        if (!arrayBuffer) {
-          const resGlb = await fetch(`./assets/glb/${baseName}.glb`);
-          if (!resGlb.ok) throw new Error(`Failed to fetch ${baseName}`);
-          arrayBuffer = await resGlb.arrayBuffer();
-        }
-
+        const arrayBuffer = await pendingFetches.get(baseName);
         return new Promise((resolve, reject) => {
           gltfLoader.parse(arrayBuffer, './assets/glb/', (gltf) => resolve(gltf), (err) => reject(err));
         });
       }
-      let loadedCount = 0;
 
       function bumpProgress(label) {
-        loadedCount++;
-        const pct = Math.min(100, Math.round((loadedCount / totalItems) * 100));
-        if (loaderBar) loaderBar.style.width = `${pct}%`;
-        if (loaderText) loaderText.textContent = label;
+        parsedCount++;
+        lastLabel = label;
+        renderProgress();
       }
 
       // Instantiate custom GLSL shaders for the 3 sculpted brazier flame layers & charred ember logs
@@ -1594,6 +1647,7 @@ export function initWizardChess() {
 
       // 1. Load Native Full-Height Cathedral Environment (shifted by z = -0.65 so the Obsidian Altar is centered at 0, 0.7215, 0)
       const maxAniso = renderer.capabilities.getMaxAnisotropy() || 8;
+      let cathedralFailed = false;
       await new Promise((resolve) => {
         loadGltfModel('option8_cathedral').then(
           (gltf) => {
@@ -1746,7 +1800,8 @@ export function initWizardChess() {
           },
           (err) => {
             console.warn('Cathedral GLB load warning:', err);
-            bumpProgress('Cathedral Loaded');
+            cathedralFailed = true;
+            bumpProgress('Cathedral failed to load - continuing without it');
             resolve();
           }
         );
@@ -1787,6 +1842,13 @@ export function initWizardChess() {
         });
       }
 
+      const missingPieces = PIECE_TYPES.filter((t) => !pieceTemplates[`${t}_w`]);
+      if (missingPieces.length > 0) {
+        // The game cannot be played without its pieces: show the recoverable error screen.
+        emitEngineEvent('engineError', { kind: 'init', message: `Failed to load models: ${missingPieces.join(', ')}` });
+        return;
+      }
+      if (cathedralFailed && loaderText) loaderText.textContent = 'Cathedral failed to load - continuing without it';
       document.getElementById('loading-overlay')?.classList.add('hidden');
     }
 
@@ -3720,41 +3782,49 @@ export function initWizardChess() {
       }
     }
 
+    // Shared, never-disposed-per-move resources: highlights are rebuilt on every
+    // click/move, so allocating geometry/materials each time leaked GPU memory.
+    const hlGeo = (() => {
+      const flat = (g) => { g.rotateX(-Math.PI / 2); return g; };
+      return {
+        tile: flat(new THREE.PlaneGeometry(BOARD_SQ_SIZE * 0.97, BOARD_SQ_SIZE * 0.97)),
+        selRing: flat(new THREE.RingGeometry(0.115, 0.155, 32)),
+        selDisc: flat(new THREE.CircleGeometry(0.115, 24)),
+        capRing: flat(new THREE.RingGeometry(0.12, 0.165, 32)),
+        capDisc: flat(new THREE.CircleGeometry(0.118, 24)),
+        dot: flat(new THREE.CircleGeometry(0.045, 24)),
+        halo: flat(new THREE.RingGeometry(0.045, 0.08, 24))
+      };
+    })();
+    const hlMat = (() => {
+      const m = (o) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, ...o });
+      return {
+        from: m({ map: lastMoveTileTexture, transparent: true, opacity: 0.82, depthWrite: false }),
+        to: m({ map: lastMoveTileTexture, transparent: true, opacity: 0.92, depthWrite: false }),
+        selRing: m({ color: 0xf5d76e }),
+        selDisc: m({ color: 0xdfb743, transparent: true, opacity: 0.25 }),
+        capRing: m({ color: 0xef4444 }),
+        capDisc: m({ color: 0xb91c1c, transparent: true, opacity: 0.28 }),
+        dot: m({ color: 0x7dd3fc, transparent: true, opacity: 0.95 }),
+        halo: m({ color: 0x0284c7, transparent: true, opacity: 0.6 })
+      };
+    })();
+    function addHighlight(group, geoKey, matKey, x, y, z) {
+      const mesh = new THREE.Mesh(hlGeo[geoKey], hlMat[matKey]);
+      mesh.position.set(x, y, z);
+      group.add(mesh);
+    }
+
     function updateLastMoveHighlight(fromR, fromC, toR, toC) {
       clearLastMoveHighlight();
       if (fromR == null || fromC == null || toR == null || toC == null) return;
       if (fromR < 0 || fromR > 7 || fromC < 0 || fromC > 7) return;
       if (toR < 0 || toR > 7 || toC < 0 || toC > 7) return;
-
-      const sqSize = BOARD_SQ_SIZE * 0.97;
-      const geo = new THREE.PlaneGeometry(sqSize, sqSize);
-      geo.rotateX(-Math.PI / 2);
-
-      // Source square (from)
+      const y = BOARD_SURFACE_Y + 0.005;
       const fromPos = boardToWorld(fromR, fromC);
-      const fromMat = new THREE.MeshBasicMaterial({
-        map: lastMoveTileTexture,
-        transparent: true,
-        opacity: 0.82,
-        depthWrite: false,
-        side: THREE.DoubleSide
-      });
-      const fromMesh = new THREE.Mesh(geo, fromMat);
-      fromMesh.position.set(fromPos.x, BOARD_SURFACE_Y + 0.005, fromPos.z);
-      lastMoveHighlightsGroup.add(fromMesh);
-
-      // Target square (to)
       const toPos = boardToWorld(toR, toC);
-      const toMat = new THREE.MeshBasicMaterial({
-        map: lastMoveTileTexture,
-        transparent: true,
-        opacity: 0.92,
-        depthWrite: false,
-        side: THREE.DoubleSide
-      });
-      const toMesh = new THREE.Mesh(geo, toMat);
-      toMesh.position.set(toPos.x, BOARD_SURFACE_Y + 0.005, toPos.z);
-      lastMoveHighlightsGroup.add(toMesh);
+      addHighlight(lastMoveHighlightsGroup, 'tile', 'from', fromPos.x, y, fromPos.z);
+      addHighlight(lastMoveHighlightsGroup, 'tile', 'to', toPos.x, y, toPos.z);
     }
 
     function clearSquareHighlights() {
@@ -3765,76 +3835,18 @@ export function initWizardChess() {
 
     function showSquareHighlights(r, c, moves) {
       clearSquareHighlights();
-
-      // Selected piece square highlight ring
-      const selGeo = new THREE.RingGeometry(0.115, 0.155, 32);
-      selGeo.rotateX(-Math.PI / 2);
-      const selMat = new THREE.MeshBasicMaterial({ color: 0xf5d76e, side: THREE.DoubleSide });
-      const selMesh = new THREE.Mesh(selGeo, selMat);
+      const g = squareHighlightsGroup;
       const selPos = boardToWorld(r, c);
-      selMesh.position.set(selPos.x, BOARD_SURFACE_Y + 0.01, selPos.z);
-      squareHighlightsGroup.add(selMesh);
-
-      // Soft luminous disc beneath selected piece
-      const selDiscGeo = new THREE.CircleGeometry(0.115, 24);
-      selDiscGeo.rotateX(-Math.PI / 2);
-      const selDiscMat = new THREE.MeshBasicMaterial({
-        color: 0xdfb743,
-        transparent: true,
-        opacity: 0.25,
-        side: THREE.DoubleSide
-      });
-      const selDiscMesh = new THREE.Mesh(selDiscGeo, selDiscMat);
-      selDiscMesh.position.set(selPos.x, BOARD_SURFACE_Y + 0.008, selPos.z);
-      squareHighlightsGroup.add(selDiscMesh);
-
+      addHighlight(g, 'selRing', 'selRing', selPos.x, BOARD_SURFACE_Y + 0.01, selPos.z);
+      addHighlight(g, 'selDisc', 'selDisc', selPos.x, BOARD_SURFACE_Y + 0.008, selPos.z);
       for (const m of moves) {
         const pos = boardToWorld(m.r, m.c);
         if (m.capture) {
-          // Capture target: striking ruby danger ring + threat disc
-          const capGeo = new THREE.RingGeometry(0.12, 0.165, 32);
-          capGeo.rotateX(-Math.PI / 2);
-          const capMat = new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide });
-          const capMesh = new THREE.Mesh(capGeo, capMat);
-          capMesh.position.set(pos.x, BOARD_SURFACE_Y + 0.012, pos.z);
-          squareHighlightsGroup.add(capMesh);
-
-          const capDiscGeo = new THREE.CircleGeometry(0.118, 24);
-          capDiscGeo.rotateX(-Math.PI / 2);
-          const capDiscMat = new THREE.MeshBasicMaterial({
-            color: 0xb91c1c,
-            transparent: true,
-            opacity: 0.28,
-            side: THREE.DoubleSide
-          });
-          const capDiscMesh = new THREE.Mesh(capDiscGeo, capDiscMat);
-          capDiscMesh.position.set(pos.x, BOARD_SURFACE_Y + 0.011, pos.z);
-          squareHighlightsGroup.add(capDiscMesh);
+          addHighlight(g, 'capRing', 'capRing', pos.x, BOARD_SURFACE_Y + 0.012, pos.z);
+          addHighlight(g, 'capDisc', 'capDisc', pos.x, BOARD_SURFACE_Y + 0.011, pos.z);
         } else {
-          // Quiet move: luminous sapphire bead with soft outer halo
-          const dotGeo = new THREE.CircleGeometry(0.045, 24);
-          dotGeo.rotateX(-Math.PI / 2);
-          const dotMat = new THREE.MeshBasicMaterial({
-            color: 0x7dd3fc,
-            transparent: true,
-            opacity: 0.95,
-            side: THREE.DoubleSide
-          });
-          const dotMesh = new THREE.Mesh(dotGeo, dotMat);
-          dotMesh.position.set(pos.x, BOARD_SURFACE_Y + 0.011, pos.z);
-          squareHighlightsGroup.add(dotMesh);
-
-          const haloGeo = new THREE.RingGeometry(0.045, 0.08, 24);
-          haloGeo.rotateX(-Math.PI / 2);
-          const haloMat = new THREE.MeshBasicMaterial({
-            color: 0x0284c7,
-            transparent: true,
-            opacity: 0.60,
-            side: THREE.DoubleSide
-          });
-          const haloMesh = new THREE.Mesh(haloGeo, haloMat);
-          haloMesh.position.set(pos.x, BOARD_SURFACE_Y + 0.010, pos.z);
-          squareHighlightsGroup.add(haloMesh);
+          addHighlight(g, 'dot', 'dot', pos.x, BOARD_SURFACE_Y + 0.011, pos.z);
+          addHighlight(g, 'halo', 'halo', pos.x, BOARD_SURFACE_Y + 0.01, pos.z);
         }
       }
     }
@@ -4012,6 +4024,17 @@ export function initWizardChess() {
       depthWrite: false
     });
 
+    // Each particle fades on its own, so it needs its own (cheap, program-sharing)
+    // material; a shared one made every spark of a colour pulse in unison.
+    function makeSparkSprite(baseMat) {
+      return new THREE.Sprite(baseMat.clone());
+    }
+    function removeParticle(p) {
+      if (!p.sprite) return;
+      scene.remove(p.sprite);
+      if (p.sprite.material) p.sprite.material.dispose();
+    }
+
     const runePlaneGeo = new THREE.PlaneGeometry(BOARD_SQ_SIZE * 1.95, BOARD_SQ_SIZE * 1.95);
     runePlaneGeo.rotateX(-Math.PI / 2);
 
@@ -4043,7 +4066,7 @@ export function initWizardChess() {
       const count = 14;
       for (let i = 0; i < count; i++) {
         const spMat = i % 3 === 0 ? sparkMatCore : (i % 2 === 0 ? sparkMatGold : sparkMatAmber);
-        const sprite = new THREE.Sprite(spMat);
+        const sprite = makeSparkSprite(spMat);
         sprite.position.copy(contactPos);
         const sz = 0.028 + Math.random() * 0.038;
         sprite.scale.set(sz, sz, 1);
@@ -4081,7 +4104,7 @@ export function initWizardChess() {
         const isCore = i < 8;
         const isAzure = color === 'b' ? (i % 5 === 0) : (i % 8 === 0);
         const mat = isCore ? sparkMatCore : (isAzure ? sparkMatAzure : (i % 2 === 0 ? sparkMatGold : sparkMatAmber));
-        const sprite = new THREE.Sprite(mat);
+        const sprite = makeSparkSprite(mat);
 
         // Stagger emission vertically along piece statue silhouette
         const heightOffset = Math.random() * 0.44;
@@ -4121,7 +4144,7 @@ export function initWizardChess() {
       // 2. High-Altitude Floating Arcane Stardust
       for (let i = 0; i < stardustCount; i++) {
         const mat = (i % 3 === 0) ? sparkMatGold : (i % 2 === 0 ? sparkMatAzure : sparkMatAmber);
-        const sprite = new THREE.Sprite(mat);
+        const sprite = makeSparkSprite(mat);
         const h = 0.15 + Math.random() * 0.48;
         const startPos = new THREE.Vector3(
           worldPos.x + (Math.random() - 0.5) * 0.14,
@@ -4175,6 +4198,11 @@ export function initWizardChess() {
           child.material = Array.isArray(child.material) ? newMats : newMats[0];
         }
       });
+      // The impact-flash clones made by applyBlazingFractures are now replaced; free them.
+      if (capturedPiece.blazingMats) {
+        for (const m of capturedPiece.blazingMats) m.dispose();
+        capturedPiece.blazingMats = null;
+      }
 
       activeDissolvingPieces.push({
         mesh: rootMesh,
@@ -4215,11 +4243,13 @@ export function initWizardChess() {
     function applyBlazingFractures(capturedPiece) {
       if (!capturedPiece || !capturedPiece.mesh) return;
       // Strictly clone materials per defender mesh so shared board piece materials are never mutated!
+      capturedPiece.blazingMats = capturedPiece.blazingMats || [];
       capturedPiece.mesh.traverse((child) => {
         if (child.isMesh && child.material) {
           const mats = Array.isArray(child.material) ? child.material : [child.material];
           const clonedMats = mats.map((m) => {
             const cMat = m.clone();
+            capturedPiece.blazingMats.push(cMat);
             cMat.transparent = true;
             cMat.opacity = 1.0;
             if ('emissive' in cMat) {
@@ -4256,9 +4286,7 @@ export function initWizardChess() {
       }
       activeShockwaves.length = 0;
 
-      for (const p of activeArcaneParticles) {
-        if (p.sprite) scene.remove(p.sprite);
-      }
+      for (const p of activeArcaneParticles) removeParticle(p);
       activeArcaneParticles.length = 0;
 
       for (const dp of activeDissolvingPieces) {
@@ -5687,7 +5715,7 @@ export function initWizardChess() {
       return false;
     }
 
-    window.addEventListener('keydown', (e) => {
+    listen(window, 'keydown', (e) => {
       if (isTypingInInput(document.activeElement)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
@@ -5703,13 +5731,13 @@ export function initWizardChess() {
       }
     });
 
-    window.addEventListener('keyup', (e) => {
+    listen(window, 'keyup', (e) => {
       if (CAM_MOVE_KEY_CODES.has(e.code)) {
         heldCameraKeys.delete(e.code);
       }
     });
 
-    window.addEventListener('blur', () => {
+    listen(window, 'blur', () => {
       heldCameraKeys.clear();
     });
 
@@ -6533,14 +6561,14 @@ export function initWizardChess() {
       undoChessMove();
     });
 
-    subscribeLanguage(() => {
+    teardownFns.push(subscribeLanguage(() => {
       updateTurnUI();
       if (checkmateState.bannerVisible) {
         const defCol = checkmateState.defeatedColor || currentTurn;
         const winCol = checkmateState.winnerColor || (defCol === 'w' ? 'b' : 'w');
         showCheckmateBanner(winCol, defCol);
       }
-    });
+    }));
 
     // =========================================================================
     // Programmatic API for Automated Verification & Camera Inspection
@@ -7156,7 +7184,7 @@ export function initWizardChess() {
         const p = activeArcaneParticles[i];
         p.life -= dt;
         if (p.life <= 0) {
-          scene.remove(p.sprite);
+          removeParticle(p);
           activeArcaneParticles.splice(i, 1);
           continue;
         }
@@ -7262,22 +7290,43 @@ export function initWizardChess() {
 
     let engineDisposed = false;
 
+    let rafId = 0;
+    let animationStarted = false;
     function animate() {
-      if (engineDisposed) return;
+      rafId = 0;
+      if (engineDisposed || document.hidden) return; // resumed by visibilitychange
       if (!navigator.webdriver && !manualStepMode) {
-        requestAnimationFrame(animate);
+        rafId = requestAnimationFrame(animate);
       }
       if (manualStepMode) return;
       const dt = Math.min(clock.getDelta(), 0.1);
-      stepScene(dt || 0.016, true);
+      try {
+        stepScene(dt || 0.016, true);
+      } catch (err) {
+        // One bad frame (e.g. a throwing VFX update) must not freeze the whole game.
+        console.error('Frame error:', err);
+      }
     }
+
+    // Do not burn battery / GPU on a hidden tab; resume with a fresh clock delta.
+    listen(document, 'visibilitychange', () => {
+      if (engineDisposed) return;
+      if (document.hidden) {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        try { wizardChessAudio.suspend(); } catch (e) {}
+      } else {
+        try { wizardChessAudio.resume(); } catch (e) {}
+        clock.getDelta(); // drop the time spent hidden
+        if (!rafId && !navigator.webdriver && !manualStepMode && animationStarted) rafId = requestAnimationFrame(animate);
+      }
+    });
 
     const onWindowResize = () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     };
-    window.addEventListener('resize', onWindowResize);
+    listen(window, 'resize', onWindowResize);
 
     // =========================================================================
     // Teardown: full disposal of renderer, scene resources, worker & listeners
@@ -7306,8 +7355,19 @@ export function initWizardChess() {
         aiTimer = null;
       }
       dropAiWorker(false); // terminates the worker and settles pending requests
-      window.removeEventListener('resize', onWindowResize);
+      for (const fn of teardownFns.splice(0)) {
+        try { fn(); } catch (e) {}
+      }
+      try { orbitControls.dispose(); } catch (e) {}
+      for (const mixer of activeMixers) {
+        try { mixer.stopAllAction(); } catch (e) {}
+      }
+      activeMixers.length = 0;
+      clearAllArcaneEffects();
       disposeSceneResources(scene);
+      try { if (scene.environment) scene.environment.dispose(); } catch (e) {}
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      try { wizardChessAudio.suspend(); } catch (e) {}
       try {
         renderer.dispose();
         if (typeof renderer.forceContextLoss === 'function') renderer.forceContextLoss();
@@ -7340,6 +7400,7 @@ export function initWizardChess() {
         startMatchClocks();
         wizardChessApi.stepBy(0.9, 15);
       } else {
+        animationStarted = true;
         animate();
         if (!restoredGame) {
           startCathedralTour();
