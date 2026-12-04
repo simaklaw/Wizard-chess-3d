@@ -35,6 +35,8 @@ export interface EngineEventMap {
     difficulty: string;
     playerColor: 'w' | 'b';
   };
+  /** The 3D engine cannot run (no WebGL) or lost its GPU context: show a recoverable error. */
+  engineError: { kind: 'init' | 'contextLost'; message?: string };
   /** A game reached its final state (single finish per game, from the engine). */
   gameEnded: {
     result: 'win' | 'loss' | 'draw';

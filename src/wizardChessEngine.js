@@ -9,6 +9,7 @@ import { searchBestMove as coreSearchBestMove } from './chess/aiSearch.js';
 import { emitEngineEvent } from './engineBus.ts';
 import { parseNotationToMoves } from './chess/notation.js';
 import { TIME_CONTROLS, DEFAULT_TIME_CONTROL, formatClockTime } from './chess/timeControls.js';
+import { compactSnapshot, normalizeSnapshot, isSquareIndex, KNOWN_DIFFICULTIES } from './chess/snapshot.js';
 
 /** @type {any} */
 const THREE = THREE_NS;
@@ -43,14 +44,34 @@ export function initWizardChess() {
     // =========================================================================
     const container = document.getElementById('canvas-container') || document.getElementById('viewport-container');
     if (container) container.innerHTML = '';
-    const isAutomatedTest = Boolean(
-      navigator.webdriver || new URLSearchParams(window.location.search).get('autotest') === '1'
+    // Automation only: real players never get the console-reachable test API, the
+    // costlier preserveDrawingBuffer, or the skipped startup sequence. The URL
+    // flag (?autotest=1) was removed on purpose: anyone could add it by hand.
+    const isAutomatedTest = Boolean(navigator.webdriver);
+    const EXPOSE_TEST_API = Boolean(
+      isAutomatedTest ||
+      (import.meta.env && (import.meta.env.DEV || import.meta.env.VITE_EXPOSE_TEST_API === '1'))
     );
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: 'high-performance',
-      preserveDrawingBuffer: isAutomatedTest
-    });
+    const renderer = (() => {
+      try {
+        return new THREE.WebGLRenderer({
+          antialias: true,
+          powerPreference: 'high-performance',
+          preserveDrawingBuffer: isAutomatedTest
+        });
+      } catch (e) {
+        // No WebGL (blocked, unsupported, out of GPU memory): let the UI show a recoverable error.
+        emitEngineEvent('engineError', { kind: 'init', message: String((e && e.message) || e) });
+        throw e;
+      }
+    })();
+    // GPU context loss (backgrounded mobile tab, driver reset): textures and render
+    // targets are gone. preventDefault() keeps the restore path possible, but the
+    // safe recovery is a reload (the game auto-saves every move).
+    renderer.domElement.addEventListener('webglcontextlost', (event) => {
+      event.preventDefault();
+      emitEngineEvent('engineError', { kind: 'contextLost' });
+    }, false);
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
@@ -2028,22 +2049,30 @@ export function initWizardChess() {
 
       if (!container) return;
 
+      // Built with textContent only: notation can come from localStorage / PGN input.
+      const makeEl = (tag, className, text) => {
+        const el = document.createElement(tag);
+        el.className = className;
+        if (text !== undefined) el.textContent = text;
+        return el;
+      };
       if (moveHistoryNotation.length === 0) {
         const t = getTranslations();
-        container.innerHTML = `<div class="history-empty">${t.moveHistoryEmpty}</div>`;
+        container.replaceChildren(makeEl('div', 'history-empty', String(t.moveHistoryEmpty)));
         return;
       }
 
-      let html = '<div class="history-table">';
+      const table = makeEl('div', 'history-table');
       for (const row of moveHistoryNotation) {
-        html += `<div class="history-row">
-          <span class="history-num">${row.moveNumber}.</span>
-          <span class="history-white">${row.white}</span>
-          <span class="history-black">${row.black || ''}</span>
-        </div>`;
+        const rowEl = makeEl('div', 'history-row');
+        rowEl.append(
+          makeEl('span', 'history-num', String(row.moveNumber) + '.'),
+          makeEl('span', 'history-white', String(row.white ?? '')),
+          makeEl('span', 'history-black', String(row.black || ''))
+        );
+        table.appendChild(rowEl);
       }
-      html += '</div>';
-      container.innerHTML = html;
+      container.replaceChildren(table);
       container.scrollTop = container.scrollHeight;
     }
 
@@ -2180,11 +2209,13 @@ export function initWizardChess() {
         moveHistory: moveHistory.map((entry) => ({
           move: entry.move ? { ...entry.move } : null,
           san: entry.san || '',
-          snapshot: entry.snapshot,
-          snapshotAfter: entry.snapshotAfter,
+          snapshot: compactSnapshot(entry.snapshot),
+          snapshotAfter: compactSnapshot(entry.snapshotAfter),
           positionKeyAfter: entry.positionKeyAfter || null
         })),
-        liveSnapshot: captureBoardSnapshot()
+        liveSnapshot: compactSnapshot(captureBoardSnapshot()),
+        // Needed so a restored finished game exports the right PGN result.
+        result: gameOver ? { winnerColor: checkmateState.winnerColor || null } : null
       };
     }
 
@@ -2363,7 +2394,11 @@ export function initWizardChess() {
       const CHAR = { king: 'k', queen: 'q', rook: 'r', bishop: 'b', knight: 'n' };
       const backLower = currentChess960Layout.row.map((t) => CHAR[t] || '?').join('');
       if (backLower.indexOf('?') !== -1) return null;
-      return backLower + '/pppppppp/8/8/8/8/PPPPPPPP/' + backLower.toUpperCase() + ' w AHah - 0 1';
+      // Shredder-FEN castling field: the actual rook files (a/h only in some layouts).
+      const rookFiles = [];
+      currentChess960Layout.row.forEach((t, i) => { if (t === 'rook') rookFiles.push('abcdefgh'[i]); });
+      const castlingField = rookFiles.map((c) => c.toUpperCase()).join('') + rookFiles.join('');
+      return backLower + '/pppppppp/8/8/8/8/PPPPPPPP/' + backLower.toUpperCase() + ' w ' + castlingField + ' - 0 1';
     }
 
     function getGamePgn() {
@@ -2419,12 +2454,59 @@ export function initWizardChess() {
       if (!data || data.version !== 1 || !Array.isArray(data.moveHistory) || data.moveHistory.length === 0) {
         return false;
       }
-      const valid = data.moveHistory.every((entry) =>
-        entry && entry.move && entry.snapshot && entry.snapshotAfter &&
-        Array.isArray(entry.snapshot.cells) && Array.isArray(entry.snapshotAfter.cells)
-      );
-      if (!valid) return false;
 
+      // 1) Validate EVERYTHING before touching the live game. A bad save is
+      //    discarded for good instead of crashing every future load.
+      const entries = [];
+      for (const entry of data.moveHistory) {
+        const mv = entry && entry.move;
+        const snapshot = normalizeSnapshot(entry && entry.snapshot);
+        const snapshotAfter = normalizeSnapshot(entry && entry.snapshotAfter);
+        if (!mv || !snapshot || !snapshotAfter ||
+            !isSquareIndex(mv.fromR) || !isSquareIndex(mv.fromC) ||
+            !isSquareIndex(mv.toR) || !isSquareIndex(mv.toC)) {
+          clearSavedGame();
+          return false;
+        }
+        entries.push({
+          move: { ...mv },
+          san: typeof entry.san === 'string' ? entry.san.slice(0, 16) : '',
+          snapshot,
+          snapshotAfter,
+          positionKeyAfter: typeof entry.positionKeyAfter === 'string' ? entry.positionKeyAfter : null
+        });
+      }
+      const liveSnap = normalizeSnapshot(data.liveSnapshot) || entries[entries.length - 1].snapshotAfter;
+      const notationRows = [];
+      for (const row of (Array.isArray(data.moveHistoryNotation) ? data.moveHistoryNotation : [])) {
+        if (!row || typeof row !== 'object') continue;
+        notationRows.push({
+          moveNumber: Number.isFinite(Number(row.moveNumber)) ? Number(row.moveNumber) : notationRows.length + 1,
+          white: String(row.white ?? '').slice(0, 16),
+          black: String(row.black ?? '').slice(0, 16)
+        });
+      }
+      const cleanRepetition = {};
+      if (data.repetitionCounts && typeof data.repetitionCounts === 'object') {
+        for (const [key, value] of Object.entries(data.repetitionCounts)) {
+          if (key !== '__proto__' && key.length < 256 && Number.isInteger(value) && value > 0 && value < 1000) {
+            cleanRepetition[key] = value;
+          }
+        }
+      }
+
+      // 2) Apply. Anything unexpected from here on falls back to a fresh game.
+      try {
+        return applySavedGame(data, entries, liveSnap, notationRows, cleanRepetition);
+      } catch (e) {
+        console.error('Saved game could not be restored; starting fresh', e);
+        clearSavedGame();
+        try { resetChessBoard(true); } catch (e2) { /* nothing more to do */ }
+        return false;
+      }
+    }
+
+    function applySavedGame(data, entries, liveSnap, notationRows, cleanRepetition) {
       currentVariant = data.variant === 'chess960' ? 'chess960' : 'standard';
       if (currentVariant === 'chess960') {
         const idx = typeof data.chess960LayoutIndex === 'number' ? data.chess960LayoutIndex : -1;
@@ -2436,28 +2518,25 @@ export function initWizardChess() {
       if (data.timeControl && TIME_CONTROLS[data.timeControl]) {
         currentTimeControl = data.timeControl;
       }
-      if (typeof data.difficulty === 'string') {
+      if (KNOWN_DIFFICULTIES.includes(data.difficulty)) {
         currentDifficulty = data.difficulty;
       }
 
-      moveHistory = data.moveHistory.map((entry) => ({ ...entry }));
+      moveHistory = entries;
       moveHistoryNotation.length = 0;
-      for (const row of (Array.isArray(data.moveHistoryNotation) ? data.moveHistoryNotation : [])) {
-        moveHistoryNotation.push({ moveNumber: row.moveNumber, white: row.white, black: row.black });
-      }
-      repetitionCounts = (data.repetitionCounts && typeof data.repetitionCounts === 'object')
-        ? { ...data.repetitionCounts }
-        : {};
+      for (const row of notationRows) moveHistoryNotation.push(row);
+      repetitionCounts = cleanRepetition;
       previewingPly = null;
       liveGameSnapshot = null;
       scriptCursor = 0;
       scriptedGameActive = false;
       scriptDeviated = false;
 
-      const snap = (data.liveSnapshot && Array.isArray(data.liveSnapshot.cells))
-        ? data.liveSnapshot
-        : moveHistory[moveHistory.length - 1].snapshotAfter;
-      restoreBoardSnapshot(snap);
+      restoreBoardSnapshot(liveSnap);
+      if (gameOver) {
+        const w = data.result && data.result.winnerColor;
+        checkmateState.winnerColor = w === 'w' || w === 'b' ? w : null;
+      }
       updateMoveHistoryDOM();
       try {
         emitEngineEvent('historyChanged', { history: moveHistoryNotation.map((row) => ({ ...row })) });
@@ -6466,7 +6545,7 @@ export function initWizardChess() {
     // =========================================================================
     // Programmatic API for Automated Verification & Camera Inspection
     // =========================================================================
-    window.wizardChess = {
+    const wizardChessApi = {
       zoomIn,
       zoomOut,
       zoomCamera,
@@ -6793,17 +6872,12 @@ export function initWizardChess() {
           ctx.restore();
         }
 
-        const dataUrl = outCanvas.toDataURL('image/png');
-        const res = await fetch('/api/upload-screenshot', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image: dataUrl, filename })
-        });
-        return res.json();
+        // Returned (not uploaded): the old same-origin POST target never existed outside AI Studio.
+        return { filename, image: outCanvas.toDataURL('image/png') };
       }
     };
 
-    window.wizardChess.stepBy = (seconds, steps = 24) => {
+    wizardChessApi.stepBy = (seconds, steps = 24) => {
       const subDt = seconds / steps;
       for (let i = 0; i < steps; i++) {
         stepScene(subDt, false);
@@ -7182,7 +7256,7 @@ export function initWizardChess() {
     }
 
     let manualStepMode = false;
-    window.wizardChess.setManualStepMode = (v) => {
+    wizardChessApi.setManualStepMode = (v) => {
       manualStepMode = Boolean(v);
     };
 
@@ -7241,9 +7315,11 @@ export function initWizardChess() {
       if (renderer.domElement && renderer.domElement.parentNode) {
         renderer.domElement.parentNode.removeChild(renderer.domElement);
       }
-      if (window.wizardChess) window.wizardChess.disposed = true;
+      wizardChessApi.disposed = true;
+      if (window.wizardChess === wizardChessApi) delete window.wizardChess;
     }
-    window.wizardChess.dispose = disposeWizardChess;
+    wizardChessApi.dispose = disposeWizardChess;
+    if (EXPOSE_TEST_API) window.wizardChess = wizardChessApi;
 
 
     // Startup sequence (Standalone Single-Player AI Studio Applet)
@@ -7262,7 +7338,7 @@ export function initWizardChess() {
       }
       if (navigator.webdriver) {
         startMatchClocks();
-        window.wizardChess.stepBy(0.9, 15);
+        wizardChessApi.stepBy(0.9, 15);
       } else {
         animate();
         if (!restoredGame) {
@@ -7272,8 +7348,8 @@ export function initWizardChess() {
     })();
 
     // Typed module-level handle for the React UI (App.tsx). The
-    // window.wizardChess global remains as a legacy alias for automated tests.
-    return window.wizardChess;
+    // window.wizardChess is only published for automated runs / dev (EXPOSE_TEST_API).
+    return wizardChessApi;
 }
 
 

@@ -466,7 +466,7 @@ test('Saved game persistence and mobile polish are verified', () => {
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf-8');
   assert.ok(engineJs.includes("const SAVED_GAME_KEY = 'wizardChess_savedGame_v1'"), 'engine must define the saved-game storage key');
   assert.ok(engineJs.includes('function serializeGame('), 'engine must serialize the full game (history + snapshots + clocks)');
-  assert.ok(engineJs.includes('liveSnapshot: captureBoardSnapshot()'), 'serialization must include the live board snapshot');
+  assert.ok(engineJs.includes('liveSnapshot: compactSnapshot(captureBoardSnapshot())'), 'serialization must include the live board snapshot');
   assert.ok(engineJs.includes('function saveGameToStorage('), 'engine must auto-save to localStorage');
   assert.ok(engineJs.includes('function restoreSavedGame('), 'engine must restore the saved game on startup');
   assert.ok(engineJs.includes('function clearSavedGame('), 'engine must clear the save on explicit new games');
