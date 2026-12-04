@@ -578,3 +578,19 @@ test('UI a11y/layout: puzzles+stats live inside the game tab, closed drawer is i
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/manifest.webmanifest'), 'utf-8'));
   assert.ok(manifest.icons.some((i) => i.type === 'image/png' && i.sizes === '512x512'), 'manifest needs a PNG 512 icon');
 });
+
+test('Text move entry, Yandex gameplay state, audio gesture unlock and localized engine strings are wired', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  const appTsx = fs.readFileSync(path.join(ROOT, 'src/App.tsx'), 'utf-8');
+  const yandex = fs.readFileSync(path.join(ROOT, 'src/yandexSdk.ts'), 'utf-8');
+  const audio = fs.readFileSync(path.join(ROOT, 'src/wizardChessAudio.ts'), 'utf-8');
+  assert.ok(engineJs.includes('function playMoveText('), 'engine must expose playMoveText');
+  assert.ok(engineJs.includes('playMoveText,'), 'playMoveText must be in the engine API');
+  assert.ok(appTsx.includes('id="move-input-field"') && appTsx.includes('handleSubmitMoveText'), 'text move form must exist');
+  assert.ok(yandex.includes('export function setGameplayActive') && appTsx.includes('setGameplayActive('), 'GameplayAPI must follow real gameplay');
+  assert.ok(audio.includes("window.addEventListener('pointerdown', unlock"), 'audio must unlock on first gesture');
+  assert.ok(audio.includes('listenerSig'), 'listener updates must skip an idle camera');
+  for (const forbidden of ['`Custom takeover active', '`Loaded ${total} half-moves', 'Cathedral Architecture Loaded']) {
+    assert.ok(!engineJs.includes(forbidden), `hardcoded English string left in engine: ${forbidden}`);
+  }
+});

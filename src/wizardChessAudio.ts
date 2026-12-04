@@ -12,6 +12,7 @@ class WizardChessAudioEngine {
   private isMuted: boolean = false;
   private volume: number = 1;
   private initialized: boolean = false;
+  private listenerSig: number[] = [NaN, NaN, NaN, NaN, NaN, NaN];
   private onStateChangeCallbacks: Array<(enabled: boolean) => void> = [];
 
   constructor() {
@@ -29,6 +30,20 @@ class WizardChessAudioEngine {
           if (Number.isFinite(v)) this.volume = Math.min(1, Math.max(0, v));
         }
       } catch (e) {}
+    }
+    // Autoplay policy: create/resume the context on the first user gesture, so
+    // the first sound (often a timed clock tick or AI move) is not silently lost.
+    if (typeof window !== 'undefined') {
+      const unlock = () => {
+        window.removeEventListener('pointerdown', unlock);
+        window.removeEventListener('keydown', unlock);
+        window.removeEventListener('touchend', unlock);
+        if (!this.isMuted) this.init();
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      };
+      window.addEventListener('pointerdown', unlock, { passive: true });
+      window.addEventListener('keydown', unlock, { passive: true });
+      window.addEventListener('touchend', unlock, { passive: true });
     }
   }
 
@@ -133,6 +148,15 @@ class WizardChessAudioEngine {
 
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+
+    // Skip the Web Audio automation churn while the camera is not moving.
+    const sig = this.listenerSig;
+    const delta =
+      Math.abs(sig[0] - pos.x) + Math.abs(sig[1] - pos.y) + Math.abs(sig[2] - pos.z) +
+      Math.abs(sig[3] - forward.x) + Math.abs(sig[4] - forward.y) + Math.abs(sig[5] - forward.z);
+    if (delta <= 1e-4) return; // NaN (first call) is not <= 1e-4, so it falls through
+    sig[0] = pos.x; sig[1] = pos.y; sig[2] = pos.z;
+    sig[3] = forward.x; sig[4] = forward.y; sig[5] = forward.z;
 
     const ct = this.ctx.currentTime;
     if (listener.positionX) {

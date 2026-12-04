@@ -143,6 +143,7 @@ export interface WizardChessApi {
   getGamePgn(): string;
   /** Current position in FEN (null while previewing history). */
   getGameFen(): string | null;
+  playMoveText?(text: string): { ok: boolean; reason?: 'empty' | 'notYourTurn' | 'busy' | 'gameOver' | 'illegal' };
   /** Quick bounded eval of the live position (white-relative centipawns) or null. */
   getQuickEval(): Promise<{ score: number } | null>;
   [key: string]: unknown;
