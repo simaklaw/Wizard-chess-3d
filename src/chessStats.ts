@@ -67,21 +67,28 @@ function sanitize(raw: unknown): ChessStats {
   return out;
 }
 
+// When localStorage is unavailable (private mode, quota, blocked) the session
+// still accumulates stats here instead of silently resetting after every game.
+let memoryStats: ChessStats | null = null;
+
 export function loadStats(): ChessStats {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return sanitize(JSON.parse(raw));
+    if (memoryStats) return sanitize(JSON.parse(JSON.stringify(memoryStats)));
   } catch (e) {
-    /* storage unavailable or corrupt: fall through to a fresh stats object */
+    /* storage unavailable or corrupt: use the in-memory copy if there is one */
+    if (memoryStats) return sanitize(JSON.parse(JSON.stringify(memoryStats)));
   }
   return { buckets: {}, currentStreak: 0, bestStreak: 0 };
 }
 
 function persist(stats: ChessStats): void {
+  memoryStats = JSON.parse(JSON.stringify(stats));
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
   } catch (e) {
-    /* storage unavailable: the session still sees the updated stats */
+    /* storage unavailable: the in-memory copy above keeps the session consistent */
   }
 }
 
@@ -124,6 +131,7 @@ export function recordGameResult(
 }
 
 export function resetStats(): void {
+  memoryStats = null;
   try {
     localStorage.removeItem(STORAGE_KEY);
   } catch (e) {

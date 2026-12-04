@@ -2472,6 +2472,11 @@ export function initWizardChess() {
       return done ? { ok: true } : { ok: false, reason: 'illegal' };
     }
 
+    // PGN tag values are quoted strings: backslash and double quote must be escaped.
+    function pgnEscape(v) {
+      return String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ');
+    }
+
     function getGameFen() {
       if (previewingPly !== null) return null;
       const state = buildCoreState(currentTurn);
@@ -2499,14 +2504,14 @@ export function initWizardChess() {
       const pad2 = (n) => String(n).padStart(2, '0');
       lines.push('[Date "' + d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + '"]');
       const aiName = 'AI (' + currentDifficulty + ')';
-      lines.push('[White "' + (playerColor === 'w' ? 'Player' : aiName) + '"]');
-      lines.push('[Black "' + (playerColor === 'b' ? 'Player' : aiName) + '"]');
+      lines.push('[White "' + pgnEscape(playerColor === 'w' ? 'Player' : aiName) + '"]');
+      lines.push('[Black "' + pgnEscape(playerColor === 'b' ? 'Player' : aiName) + '"]');
       if (currentVariant === 'chess960') {
         lines.push('[Variant "Chess960"]');
         const fen = chess960StartFen();
         if (fen) {
           lines.push('[SetUp "1"]');
-          lines.push('[FEN "' + fen + '"]');
+          lines.push('[FEN "' + pgnEscape(fen) + '"]');
         }
       }
       lines.push('[Result "' + result + '"]');
