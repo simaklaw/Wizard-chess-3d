@@ -2345,7 +2345,7 @@ export function initWizardChess() {
       const epoch = gameEpoch;
       const hintColor = currentTurn;
       const state = buildCoreState(hintColor);
-      const hintOptions = { depth: 3, jitter: 0, nodeLimit: 200000 };
+      const hintOptions = { depth: 4, jitter: 0, nodeLimit: 200000, timeLimitMs: 800, repetitionKeys: Object.keys(repetitionCounts) };
       let result = null;
       try {
         result = await requestAiSearch(state, hintOptions);
@@ -5242,13 +5242,19 @@ export function initWizardChess() {
 
     function getAiSearchProfile() {
       switch (currentDifficulty) {
-        case 'beginner': return { depth: 1, jitter: 32 };
-        case 'intermediate': return { depth: 2, jitter: 10 };
-        case 'advanced': return { depth: 3, jitter: 3 };
-        case 'master': return { depth: 3, jitter: 0 };
-        case 'legend': return { depth: 4, jitter: 0 };
-        default: return { depth: 2, jitter: 10 };
+        case 'beginner': return withSearchContext({ depth: 1, jitter: 32 });
+        case 'intermediate': return withSearchContext({ depth: 2, jitter: 10, timeLimitMs: 600 });
+        case 'advanced': return withSearchContext({ depth: 3, jitter: 3, timeLimitMs: 1200 });
+        // Iterative deepening: the higher tiers search as deep as their time budget allows.
+        case 'master': return withSearchContext({ depth: 4, jitter: 0, timeLimitMs: 1500 });
+        case 'legend': return withSearchContext({ depth: 5, jitter: 0, timeLimitMs: 2500 });
+        default: return withSearchContext({ depth: 2, jitter: 10, timeLimitMs: 600 });
       }
+    }
+
+    // Positions already played: the search treats repeating one as a draw.
+    function withSearchContext(profile) {
+      return { ...profile, repetitionKeys: Object.keys(repetitionCounts) };
     }
 
     function coreMoveToEngineMove(coreMove) {
@@ -5299,7 +5305,7 @@ export function initWizardChess() {
       const profile = getAiSearchProfile();
       // The fallback runs on the render thread: cap it so a dead worker cannot freeze the game.
       const bounded = fallback
-        ? { ...profile, depth: Math.min(profile.depth || 3, 3), nodeLimit: Math.min(profile.nodeLimit || 150000, 150000) }
+        ? { ...profile, depth: Math.min(profile.depth || 3, 3), nodeLimit: Math.min(profile.nodeLimit || 150000, 150000), timeLimitMs: 250 }
         : profile;
       const result = coreSearchBestMove(buildCoreState(color), bounded);
       const chosen = coreMoveToEngineMove(result && result.move);

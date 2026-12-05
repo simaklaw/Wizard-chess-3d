@@ -106,3 +106,42 @@ test('AI depth 1 finds its own mate-in-1 (check extension at the horizon)', () =
   // Before the fix the horizon returned a static eval (~190) instead of a mate score.
   assert.ok(score > 90000, 'mate must be scored as a mate, got ' + score);
 });
+
+// ---------------------------------------------------------------------------
+// Iterative deepening, budgets and repetition awareness
+// ---------------------------------------------------------------------------
+import { positionKey as _posKey, makeMove as _mk, legalMoves } from '../src/chess/rules.js';
+
+test('iterative deepening reports the deepest completed depth and a legal move', () => {
+  const s = fenToState('r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3');
+  const r = searchBestMove(s, { depth: 3, jitter: 0 });
+  assert.equal(r.depth, 3);
+  assert.ok(legalMoves(s).some((m) => m === r.move || (m.from.r === r.move.from.r && m.from.c === r.move.from.c && m.to.r === r.move.to.r && m.to.c === r.move.to.c)));
+});
+
+test('a tiny node budget never yields garbage: depth 1 always completes', () => {
+  const s = fenToState('r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3');
+  const r = searchBestMove(s, { depth: 5, jitter: 0, nodeLimit: 50 });
+  assert.ok(r.move, 'a move must be returned');
+  assert.ok(r.depth >= 1 && r.depth < 5);
+});
+
+test('time limit stops a deep search quickly', () => {
+  const s = fenToState('r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3');
+  const t0 = Date.now();
+  const r = searchBestMove(s, { depth: 6, jitter: 0, nodeLimit: 1e9, timeLimitMs: 150 });
+  assert.ok(Date.now() - t0 < 1500, 'search must respect the wall-clock budget');
+  assert.ok(r.move);
+});
+
+test('a winning side avoids repeating a position already seen in the game', () => {
+  const s = fenToState('k7/8/8/8/8/8/8/KQ6 w - - 0 1');
+  const first = searchBestMove(s, { depth: 2, jitter: 0 });
+  const seen = [_posKey(_mk(s, first.move))];
+  const second = searchBestMove(s, { depth: 2, jitter: 0, repetitionKeys: seen });
+  assert.notDeepEqual(
+    { f: second.move.from, t: second.move.to },
+    { f: first.move.from, t: first.move.to },
+    'must pick a different move than the one leading to the repeated position'
+  );
+});

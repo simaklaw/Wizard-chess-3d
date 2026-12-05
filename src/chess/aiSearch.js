@@ -11,10 +11,13 @@
  * - MVV-LVA move ordering (most valuable victim, least valuable attacker);
  * - material + piece-square-table evaluation with check bonus;
  * - optional root jitter for weaker difficulty tiers;
- * - node budget so a search can never run away.
+ * - iterative deepening: every completed depth yields a usable best move, so a
+ *   node/time budget only costs the last, unfinished iteration (never garbage);
+ * - repetition and fifty-move awareness (a repeated position scores as a draw);
+ * - node and wall-clock budgets so a search can never run away.
  */
 
-import { legalMoves, makeMove, isKingInCheck } from './rules.js';
+import { legalMoves, makeMove, isKingInCheck, positionKey } from './rules.js';
 
 export const MATE_SCORE = 100000;
 export const MAX_QUIESCENCE_DEPTH = 6;
@@ -152,11 +155,24 @@ const MAX_CHECK_EXTENSION_PLY = 10;
 
 let nodeCount = 0;
 let nodeLimit = DEFAULT_NODE_LIMIT;
+let deadline = Infinity;
+let aborted = false;
+let abortable = false; // depth 1 must always finish so there is always a move
+let repetitionSet = null;
+let pathKeys = [];
+
+const REPETITION_CHECK_PLY = 6; // keys are costly: only the first plies can repeat meaningfully
+
+function checkAbort() {
+  if (!abortable || aborted) return aborted;
+  if (nodeCount > nodeLimit || ((nodeCount & 1023) === 0 && Date.now() > deadline)) aborted = true;
+  return aborted;
+}
 
 function quiescence(state, alpha, beta, qdepth) {
   nodeCount++;
   const standPat = evaluate(state);
-  if (qdepth >= MAX_QUIESCENCE_DEPTH || nodeCount > nodeLimit) return standPat;
+  if (qdepth >= MAX_QUIESCENCE_DEPTH || checkAbort()) return standPat;
   if (standPat >= beta) return standPat;
   if (standPat > alpha) alpha = standPat;
 
@@ -171,67 +187,108 @@ function quiescence(state, alpha, beta, qdepth) {
 
 function negamax(state, depth, alpha, beta, ply) {
   nodeCount++;
-  // Check extension at the horizon: a side in check must see its evasions (or
-  // its own mate) instead of standing pat, otherwise mates are invisible at
-  // depths 1-3. Bounded by ply so perpetual-check chains cannot run away.
-  if (depth <= 0 && ply < MAX_CHECK_EXTENSION_PLY && isKingInCheck(state, state.turn)) {
-    depth = 1;
+  if (checkAbort()) return 0;
+  // Draw by the fifty-move rule or by repeating a position already on the board.
+  if (state.halfmove >= 100) return 0;
+  let pushedKey = false;
+  if (repetitionSet && ply <= REPETITION_CHECK_PLY) {
+    const key = positionKey(state);
+    if (repetitionSet.has(key) || pathKeys.includes(key)) return 0;
+    pathKeys.push(key);
+    pushedKey = true;
   }
-  if (nodeCount > nodeLimit || depth <= 0) {
-    return quiescence(state, alpha, beta, 0);
+  try {
+    // Check extension at the horizon: a side in check must see its evasions (or
+    // its own mate) instead of standing pat, otherwise mates are invisible at
+    // depths 1-3. Bounded by ply so perpetual-check chains cannot run away.
+    if (depth <= 0 && ply < MAX_CHECK_EXTENSION_PLY && isKingInCheck(state, state.turn)) {
+      depth = 1;
+    }
+    if (depth <= 0) {
+      return quiescence(state, alpha, beta, 0);
+    }
+    const moves = orderMoves(state, legalMoves(state));
+    if (moves.length === 0) {
+      return isKingInCheck(state, state.turn) ? -MATE_SCORE + ply : 0;
+    }
+    let best = -Infinity;
+    for (const m of moves) {
+      const score = -negamax(makeMove(state, m), depth - 1, -beta, -alpha, ply + 1);
+      if (aborted) return 0;
+      if (score > best) best = score;
+      if (best > alpha) alpha = best;
+      if (alpha >= beta) break;
+    }
+    return best;
+  } finally {
+    if (pushedKey) pathKeys.pop();
   }
-  const moves = orderMoves(state, legalMoves(state));
-  if (moves.length === 0) {
-    return isKingInCheck(state, state.turn) ? -MATE_SCORE + ply : 0;
-  }
-  let best = -Infinity;
-  for (const m of moves) {
-    const score = -negamax(makeMove(state, m), depth - 1, -beta, -alpha, ply + 1);
-    if (score > best) best = score;
-    if (best > alpha) alpha = best;
-    if (alpha >= beta) break;
-  }
-  return best;
 }
 
 /**
  * Searches the best move for the side to move.
  *
  * @param {object} state - core rules state (see src/chess/rules.js).
- * @param {{depth?: number, jitter?: number, nodeLimit?: number}} options
- * @returns {{move: object|null, score: number, nodes: number}}
+ * @param {{depth?: number, jitter?: number, nodeLimit?: number, timeLimitMs?: number,
+ *          repetitionKeys?: string[]}} options
+ *   `depth` is the maximum depth of the iterative deepening; `repetitionKeys`
+ *   are positionKey()s already seen in the game (a repeat scores as a draw).
+ * @returns {{move: object|null, score: number, nodes: number, depth: number}}
  *   `move` is a core rules move (from/to/capture/castle/promotion...) or
- *   null when the game is over (checkmate/stalemate).
+ *   null when the game is over (checkmate/stalemate). `depth` is the deepest
+ *   fully completed iteration.
  */
 export function searchBestMove(state, options = {}) {
-  const depth = Math.max(1, Math.min(6, Number(options.depth) || 3));
+  const maxDepth = Math.max(1, Math.min(6, Number(options.depth) || 3));
   const jitter = Number(options.jitter) || 0;
   nodeLimit = Number(options.nodeLimit) || DEFAULT_NODE_LIMIT;
+  deadline = options.timeLimitMs > 0 ? Date.now() + Number(options.timeLimitMs) : Infinity;
+  repetitionSet = Array.isArray(options.repetitionKeys) && options.repetitionKeys.length
+    ? new Set(options.repetitionKeys)
+    : null;
+  pathKeys = [];
   nodeCount = 0;
+  aborted = false;
+  abortable = false;
 
-  const moves = orderMoves(state, legalMoves(state));
+  let moves = orderMoves(state, legalMoves(state));
   if (moves.length === 0) {
     return {
       move: null,
       score: isKingInCheck(state, state.turn) ? -MATE_SCORE : 0,
       nodes: nodeCount,
+      depth: 0,
     };
   }
 
-  let bestMove = moves[0];
-  let bestScore = -Infinity;
-  let alpha = -Infinity;
   const useRootPruning = jitter === 0;
+  let result = { move: moves[0], score: -Infinity, depth: 0 };
 
-  for (const m of moves) {
-    const raw = -negamax(makeMove(state, m), depth - 1, -Infinity, useRootPruning ? -alpha : Infinity, 1);
-    const score = jitter > 0 ? raw + (Math.random() - 0.5) * jitter : raw;
-    if (score > bestScore) {
-      bestScore = score;
-      bestMove = m;
+  for (let depth = 1; depth <= maxDepth; depth++) {
+    abortable = depth > 1;
+    let bestMove = moves[0];
+    let bestScore = -Infinity;
+    let alpha = -Infinity;
+    const scored = [];
+
+    for (const m of moves) {
+      const raw = -negamax(makeMove(state, m), depth - 1, -Infinity, useRootPruning ? -alpha : Infinity, 1);
+      if (aborted) break;
+      scored.push({ m, raw });
+      const score = jitter > 0 ? raw + (Math.random() - 0.5) * jitter : raw;
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = m;
+      }
+      if (useRootPruning && bestScore > alpha) alpha = bestScore;
     }
-    if (useRootPruning && bestScore > alpha) alpha = bestScore;
+    if (aborted) break; // discard the unfinished iteration, keep the previous depth's answer
+
+    result = { move: bestMove, score: bestScore, depth };
+    if (Math.abs(bestScore) >= MATE_SCORE - 100 && useRootPruning) break; // forced mate found: deeper adds nothing
+    // Search the previous best first next time: best ordering for alpha-beta.
+    moves = [bestMove, ...moves.filter((m) => m !== bestMove)];
   }
 
-  return { move: bestMove, score: bestScore, nodes: nodeCount };
+  return { move: result.move, score: result.score, nodes: nodeCount, depth: result.depth };
 }
