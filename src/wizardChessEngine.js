@@ -10,6 +10,7 @@ import { emitEngineEvent } from './engineBus.ts';
 import { parseNotationToMoves } from './chess/notation.js';
 import { TIME_CONTROLS, DEFAULT_TIME_CONTROL, formatClockTime } from './chess/timeControls.js';
 import { generateChess960BackRow, chess960StartFen as buildChess960StartFen } from './chess/chess960.js';
+import { createClock, resetClock, addIncrement, stepClock } from './chess/clock.js';
 import { buildPgn } from './chess/pgn.js';
 import { BOARD_STONE_LOOKS } from './boardStoneLooks.js';
 import { compactSnapshot, normalizeSnapshot, isSquareIndex, KNOWN_DIFFICULTIES } from './chess/snapshot.js';
@@ -2129,10 +2130,10 @@ export function initWizardChess() {
         scriptCursor,
         scriptedGameActive,
         scriptDeviated,
-        clockWhiteSeconds,
-        clockBlackSeconds,
-        isClockRunning,
-        clockFlagFallen,
+        clockWhiteSeconds: chessClock.white,
+        clockBlackSeconds: chessClock.black,
+        isClockRunning: chessClock.running,
+        clockFlagFallen: chessClock.flagFallen,
         enPassantTarget: enPassantTarget ? { ...enPassantTarget } : null,
         cells: boardState.map((row) =>
           row.map((p) => (p ? { type: p.type, color: p.color, hasMoved: Boolean(p.hasMoved) } : null))
@@ -2181,16 +2182,16 @@ export function initWizardChess() {
         scriptDeviated = snap.scriptDeviated;
       }
       if (typeof snap.clockWhiteSeconds === 'number') {
-        clockWhiteSeconds = snap.clockWhiteSeconds;
+        chessClock.white = snap.clockWhiteSeconds;
       }
       if (typeof snap.clockBlackSeconds === 'number') {
-        clockBlackSeconds = snap.clockBlackSeconds;
+        chessClock.black = snap.clockBlackSeconds;
       }
       if (typeof snap.isClockRunning === 'boolean') {
-        isClockRunning = snap.isClockRunning;
+        chessClock.running = snap.isClockRunning;
       }
       if (typeof snap.clockFlagFallen === 'boolean') {
-        clockFlagFallen = snap.clockFlagFallen;
+        chessClock.flagFallen = snap.clockFlagFallen;
       }
 
       for (let r = 0; r < 8; r++) {
@@ -2771,62 +2772,37 @@ export function initWizardChess() {
     // TIME_CONTROLS / formatClockTime live in ./chess/timeControls.js (pure module).
     // =========================================================================
     let currentTimeControl = DEFAULT_TIME_CONTROL;
-    let clockWhiteSeconds = 600;
-    let clockBlackSeconds = 600;
-    let isClockRunning = false;
-    let clockFlagFallen = false;
-    let lastTickSecondW = -1;
-    let lastTickSecondB = -1;
+    const chessClock = createClock(600);
 
     function updateClockDOM() {
       const wEl = document.getElementById('clock-time-w');
       const bEl = document.getElementById('clock-time-b');
       const slotW = document.getElementById('clock-slot-w');
       const slotB = document.getElementById('clock-slot-b');
-      if (wEl) wEl.textContent = formatClockTime(clockWhiteSeconds);
-      if (bEl) bEl.textContent = formatClockTime(clockBlackSeconds);
+      if (wEl) wEl.textContent = formatClockTime(chessClock.white);
+      if (bEl) bEl.textContent = formatClockTime(chessClock.black);
       if (slotW && slotB) {
-        slotW.classList.toggle('active', currentTurn === 'w' && isClockRunning && !gameOver);
-        slotB.classList.toggle('active', currentTurn === 'b' && isClockRunning && !gameOver);
-        slotW.classList.toggle('low-time', clockWhiteSeconds <= 30 && clockWhiteSeconds > 10);
-        slotW.classList.toggle('critical', clockWhiteSeconds <= 10 && clockWhiteSeconds > 0);
-        slotB.classList.toggle('low-time', clockBlackSeconds <= 30 && clockBlackSeconds > 10);
-        slotB.classList.toggle('critical', clockBlackSeconds <= 10 && clockBlackSeconds > 0);
+        slotW.classList.toggle('active', currentTurn === 'w' && chessClock.running && !gameOver);
+        slotB.classList.toggle('active', currentTurn === 'b' && chessClock.running && !gameOver);
+        slotW.classList.toggle('low-time', chessClock.white <= 30 && chessClock.white > 10);
+        slotW.classList.toggle('critical', chessClock.white <= 10 && chessClock.white > 0);
+        slotB.classList.toggle('low-time', chessClock.black <= 30 && chessClock.black > 10);
+        slotB.classList.toggle('critical', chessClock.black <= 10 && chessClock.black > 0);
       }
     }
 
     function stepChessClocks(dt) {
-      if (gameOver || !isClockRunning || currentTimeControl === 'untimed') return;
+      if (gameOver || !chessClock.running || currentTimeControl === 'untimed') return;
       if (previewingPly !== null) return; // previewing history must not burn (or refund) clock time
-      if (currentTurn === 'w') {
-        clockWhiteSeconds = Math.max(0, clockWhiteSeconds - dt);
-        const wholeSec = Math.floor(clockWhiteSeconds);
-        if (wholeSec <= 10 && wholeSec !== lastTickSecondW && wholeSec > 0) {
-          lastTickSecondW = wholeSec;
-          wizardChessAudio.playClockTick(wholeSec <= 5);
-        }
-        if (clockWhiteSeconds <= 0 && !clockFlagFallen) {
-          clockFlagFallen = true;
-          triggerTimeoutVictory('b');
-        }
-      } else {
-        clockBlackSeconds = Math.max(0, clockBlackSeconds - dt);
-        const wholeSec = Math.floor(clockBlackSeconds);
-        if (wholeSec <= 10 && wholeSec !== lastTickSecondB && wholeSec > 0) {
-          lastTickSecondB = wholeSec;
-          wizardChessAudio.playClockTick(wholeSec <= 5);
-        }
-        if (clockBlackSeconds <= 0 && !clockFlagFallen) {
-          clockFlagFallen = true;
-          triggerTimeoutVictory('w');
-        }
-      }
+      const ev = stepClock(chessClock, currentTurn, dt);
+      if (ev.tick) wizardChessAudio.playClockTick(ev.tick.urgent);
+      if (ev.flagWinner) triggerTimeoutVictory(ev.flagWinner);
       updateClockDOM();
     }
 
     function triggerTimeoutVictory(winnerColor) {
       gameOver = true;
-      isClockRunning = false;
+      chessClock.running = false;
       const t = getTranslations();
       const turnText = document.getElementById('turn-text');
       if (turnText) {
@@ -2838,12 +2814,7 @@ export function initWizardChess() {
 
     function resetChessClocks() {
       const cfg = TIME_CONTROLS[currentTimeControl] || TIME_CONTROLS.rapid_10_0;
-      clockWhiteSeconds = cfg.initialSeconds;
-      clockBlackSeconds = cfg.initialSeconds;
-      isClockRunning = false;
-      clockFlagFallen = false;
-      lastTickSecondW = -1;
-      lastTickSecondB = -1;
+      resetClock(chessClock, cfg.initialSeconds);
       updateClockDOM();
     }
 
@@ -2855,7 +2826,7 @@ export function initWizardChess() {
 
     function startMatchClocks() {
       if (currentTimeControl !== 'untimed' && !gameOver) {
-        isClockRunning = true;
+        chessClock.running = true;
         updateClockDOM();
       }
     }
@@ -2871,8 +2842,8 @@ export function initWizardChess() {
       if (isAnimatingMove) return false;
       if (activeCamTransition) activeCamTransition = null;
 
-      const wasClockRunning = isClockRunning;
-      isClockRunning = false;
+      const wasClockRunning = chessClock.running;
+      chessClock.running = false;
       updateClockDOM();
 
       const zSign = playerColor === 'b' ? -1 : 1;
@@ -4716,9 +4687,8 @@ export function initWizardChess() {
 
         if (currentTimeControl !== 'untimed') {
           const inc = TIME_CONTROLS[currentTimeControl]?.increment || 0;
-          if (piece.color === 'w') clockWhiteSeconds += inc;
-          else clockBlackSeconds += inc;
-          isClockRunning = true;
+          addIncrement(chessClock, piece.color, inc);
+          chessClock.running = true;
           updateClockDOM();
         }
 
@@ -6007,7 +5977,7 @@ export function initWizardChess() {
       const drawMessage = legalMoves.length > 0 ? getDrawMessage() : null;
       if (drawMessage) {
         gameOver = true;
-        isClockRunning = false;
+        chessClock.running = false;
         announceGameEnd('draw', 'draw', null);
         turnText.textContent = drawMessage;
       } else if (legalMoves.length === 0) {
@@ -6642,9 +6612,9 @@ export function initWizardChess() {
         currentVariant,
         chess960Layout: currentChess960Layout,
         timeControl: currentTimeControl,
-        clockWhiteSeconds,
-        clockBlackSeconds,
-        isClockRunning,
+        clockWhiteSeconds: chessClock.white,
+        clockBlackSeconds: chessClock.black,
+        isClockRunning: chessClock.running,
         activeCheckBeamsCount: activeCheckBeams.length,
         moveHistoryNotation: [...moveHistoryNotation]
       }),
@@ -6682,10 +6652,10 @@ export function initWizardChess() {
       TIME_CONTROLS,
       getClockState: () => ({
         timeControl: currentTimeControl,
-        whiteSeconds: clockWhiteSeconds,
-        blackSeconds: clockBlackSeconds,
-        isRunning: isClockRunning,
-        flagFallen: clockFlagFallen
+        whiteSeconds: chessClock.white,
+        blackSeconds: chessClock.black,
+        isRunning: chessClock.running,
+        flagFallen: chessClock.flagFallen
       }),
       getCheckAttackers,
       showCheckLaserBeams,
@@ -7246,7 +7216,7 @@ export function initWizardChess() {
     function disposeWizardChess() {
       if (engineDisposed) return;
       engineDisposed = true;
-      isClockRunning = false;
+      chessClock.running = false;
       clearHintHighlight();
       if (aiTimer) {
         clearTimeout(aiTimer);

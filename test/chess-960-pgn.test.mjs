@@ -59,3 +59,31 @@ test('PGN: Chess960 export embeds SetUp/FEN and long games wrap at 80 columns', 
   for (const line of pgn.split('\n').filter((l) => !l.startsWith('['))) assert.ok(line.length <= 80);
   assert.ok(pgn.trimEnd().endsWith('1/2-1/2'));
 });
+
+import { createClock, resetClock, addIncrement, stepClock } from '../src/chess/clock.js';
+
+test('clock: only the side to move loses time, ticks fire once per second in the last 10 s', () => {
+  const c = createClock(12);
+  stepClock(c, 'w', 1);
+  assert.equal(c.white, 11);
+  assert.equal(c.black, 12);
+  const ticks = [];
+  for (let i = 0; i < 40; i++) {
+    const ev = stepClock(c, 'w', 0.25);
+    if (ev.tick) ticks.push(ev.tick);
+  }
+  assert.deepEqual(ticks.map((t) => t.whole), [10, 9, 8, 7, 6, 5, 4, 3, 2, 1], 'one beep per whole second');
+  assert.ok(ticks.filter((t) => t.urgent).every((t) => t.whole <= 5));
+});
+
+test('clock: flag falls exactly once, increment and reset behave', () => {
+  const c = createClock(1);
+  assert.equal(stepClock(c, 'b', 0.5).flagWinner, null);
+  assert.equal(stepClock(c, 'b', 0.6).flagWinner, 'w');
+  assert.equal(c.black, 0);
+  assert.equal(stepClock(c, 'b', 1).flagWinner, null, 'flag is reported only once');
+  addIncrement(c, 'w', 3);
+  assert.equal(c.white, 4);
+  resetClock(c, 300);
+  assert.deepEqual([c.white, c.black, c.running, c.flagFallen], [300, 300, false, false]);
+});

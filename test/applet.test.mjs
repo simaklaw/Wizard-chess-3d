@@ -244,8 +244,8 @@ test('Collapsible Move History panel in bottom-right and Undo Move functionality
   assert.ok(engineJs.includes('updateMoveHistoryDOM('), 'engine must implement updateMoveHistoryDOM');
   assert.ok(engineJs.includes('undoChessMove('), 'engine must implement undoChessMove');
   assert.ok(engineJs.includes('pliesToUndo = 2'), 'undoChessMove in vs AI mode must revert 2 plies (AI reply + player move)');
-  assert.ok(engineJs.includes('clockWhiteSeconds = snap.clockWhiteSeconds'), 'restoreBoardSnapshot must restore White clock');
-  assert.ok(engineJs.includes('clockBlackSeconds = snap.clockBlackSeconds'), 'restoreBoardSnapshot must restore Black clock');
+  assert.ok(engineJs.includes('chessClock.white = snap.clockWhiteSeconds'), 'restoreBoardSnapshot must restore White clock');
+  assert.ok(engineJs.includes('chessClock.black = snap.clockBlackSeconds'), 'restoreBoardSnapshot must restore Black clock');
 
   // 4. API Exposure on window.wizardChess
   assert.ok(engineJs.includes('undoMove: undoChessMove'), 'window.wizardChess must expose undoMove');
@@ -560,7 +560,7 @@ test('AI/engine race guards: epoch invalidation, worker lifecycle, frozen clocks
   assert.ok(engineJs.includes('epoch !== gameEpoch'), 'stale AI results must be discarded');
   assert.ok(engineJs.includes("worker.addEventListener('error'"), 'worker load/runtime errors must be handled');
   assert.ok(engineJs.includes('function dropAiWorker('), 'timed-out/failed workers must be terminated');
-  assert.ok(/if \(previewingPly !== null\) return;[^\n]*\n\s+if \(currentTurn === 'w'\)/.test(engineJs), 'clocks must not tick while previewing history');
+  assert.ok(/if \(previewingPly !== null\) return;[^\n]*\n\s+const ev = stepClock\(chessClock, currentTurn/.test(engineJs), 'clocks must not tick while previewing history');
 });
 
 
