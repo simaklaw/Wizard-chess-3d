@@ -2166,3 +2166,15 @@ html[data-theme='dark-gold'] #loading-overlay {
     height: 44px;
   }
 }
+
+/* Text move entry */
+.move-input { display: flex; flex-direction: column; gap: 6px; }
+.move-input-label { font-size: 12px; opacity: 0.8; letter-spacing: 0.04em; }
+.move-input-row { display: flex; gap: 8px; }
+.move-input-row input {
+  flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid rgba(var(--gold2-rgb), 0.35); background: rgba(var(--panel-deep-rgb), 0.8);
+  color: var(--text); font: inherit; font-size: 16px; /* 16px: no iOS zoom on focus */
+}
+.move-input-row input:focus-visible { outline: 2px solid rgba(var(--gold2-rgb), 0.9); outline-offset: 1px; }
+.move-input-error { min-height: 1.2em; font-size: 12px; color: #ff8a80; }

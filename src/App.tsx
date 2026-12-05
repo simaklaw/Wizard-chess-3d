@@ -7,7 +7,7 @@ import {
   getTranslations,
   type Language
 } from './i18n.ts';
-import { initYandexSdk } from './yandexSdk.ts';
+import { initYandexSdk, setGameplayActive } from './yandexSdk.ts';
 import { loadStats, recordGameResult, resetStats, START_RATING } from './chessStats.ts';
 import { ALL_PUZZLES, loadSolvedPuzzles, markPuzzleSolved, type PuzzlePiece } from './chessPuzzles.ts';
 
@@ -230,6 +230,40 @@ export default function App() {
   // Statistics & Elo: record finished games (checkmate, stalemate/draw, flag
   // fall) reported by the engine and refresh the stats card in the drawer.
   const [stats, setStats] = useState(() => loadStats());
+
+  // Text move entry (SAN / coordinates): keyboard and screen-reader friendly alternative to the 3D board.
+  const [moveText, setMoveText] = useState('');
+  const [moveTextError, setMoveTextError] = useState('');
+  const handleSubmitMoveText = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = wizardChessRef.current?.playMoveText?.(moveText);
+    if (!res) return;
+    if (res.ok) {
+      setMoveText('');
+      setMoveTextError('');
+      setDrawerOpen(false);
+      return;
+    }
+    const msg = {
+      empty: '',
+      notYourTurn: t.moveInputNotYourTurn,
+      busy: t.moveInputBusy,
+      gameOver: t.moveInputGameOver,
+      illegal: t.moveInputIllegal,
+    }[res.reason || 'illegal'];
+    setMoveTextError(msg);
+  };
+
+  // Yandex GameplayAPI: "playing" = board is interactive (no menu, no intro tour, game not over).
+  const [gameFinished, setGameFinished] = useState(false);
+  useEffect(() => {
+    const offEnd = onEngineEvent('gameEnded', () => setGameFinished(true));
+    const offHistory = onEngineEvent('historyChanged', () => setGameFinished(false));
+    return () => { offEnd(); offHistory(); };
+  }, []);
+  useEffect(() => {
+    setGameplayActive(!drawerOpen && !isTourActive && !gameFinished);
+  }, [drawerOpen, isTourActive, gameFinished]);
 
   // Puzzles: mate-in-one scenarios loaded via engine setupCustomScenario.
   const isPuzzleActiveRef = useRef(false);
@@ -913,6 +947,27 @@ export default function App() {
                 </button>
               </div>
             </div>
+
+            <form className="move-input" onSubmit={handleSubmitMoveText} noValidate>
+              <label htmlFor="move-input-field" className="move-input-label">{t.moveInputLabel}</label>
+              <div className="move-input-row">
+                <input
+                  id="move-input-field"
+                  type="text"
+                  inputMode="text"
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  value={moveText}
+                  placeholder={t.moveInputPlaceholder}
+                  aria-describedby="move-input-error"
+                  aria-invalid={moveTextError ? true : undefined}
+                  onChange={(ev) => { setMoveText(ev.target.value); setMoveTextError(''); }}
+                />
+                <button type="submit" className="hud-btn" id="btn-move-input">{t.moveInputGo}</button>
+              </div>
+              <div id="move-input-error" className="move-input-error" role="alert">{moveTextError}</div>
+            </form>
 
             <div className="drawer-divider" aria-hidden="true"></div>
 

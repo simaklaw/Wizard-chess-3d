@@ -184,6 +184,22 @@ export interface Translations {
   puzzleArmed2: string;
   puzzleSolved: string;
   puzzleTryAgain: string;
+  moveInputLabel: string;
+  moveInputPlaceholder: string;
+  moveInputGo: string;
+  moveInputIllegal: string;
+  moveInputNotYourTurn: string;
+  moveInputBusy: string;
+  moveInputGameOver: string;
+  scriptMoveN: string;
+  scriptMoveCustom: string;
+  scriptStepNext: string;
+  scriptStepDone: string;
+  scriptStatusCustom: string;
+  scriptStatusLoaded: string;
+  loadCathedralOk: string;
+  loadCathedralFail: string;
+  loadPiece: string;
 }
 
 export const translations: Record<Language, Translations> = {
@@ -358,7 +374,23 @@ export const translations: Record<Language, Translations> = {
     puzzleArmed: 'Mate in one: your move!',
     puzzleArmed2: 'Mate in two: your move!',
     puzzleSolved: 'Solved! Checkmate delivered.',
-    puzzleTryAgain: 'Not this time: reload the puzzle and try again.'
+    puzzleTryAgain: 'Not this time: reload the puzzle and try again.',
+    moveInputLabel: 'Type a move',
+    moveInputPlaceholder: 'e4, Nf3, O-O or e2e4',
+    moveInputGo: 'Play',
+    moveInputIllegal: 'That move is not legal here.',
+    moveInputNotYourTurn: 'It is not your turn.',
+    moveInputBusy: 'Wait for the animation to finish.',
+    moveInputGameOver: 'The game is over.',
+    scriptMoveN: 'Move {n}',
+    scriptMoveCustom: 'Move {n} • Custom Takeover',
+    scriptStepNext: 'Step {i}/{total} • Next: {san}',
+    scriptStepDone: 'Step {total}/{total} (Done)',
+    scriptStatusCustom: 'Custom takeover active at Move {n} (Use [ to step back or ] for AI move).',
+    scriptStatusLoaded: 'Loaded {total} half-moves. Step {i}/{total} ready (Use [ and ] to step, Arrow keys to rotate cam).',
+    loadCathedralOk: 'Cathedral Architecture Loaded...',
+    loadCathedralFail: 'Cathedral failed to load - continuing without it',
+    loadPiece: 'Summoned {name} Statue...'
   },
   ru: {
     brandTitle: 'Wizard Chess',
@@ -531,7 +563,23 @@ export const translations: Record<Language, Translations> = {
     puzzleArmed: 'Мат в 1 ход — ваш ход!',
     puzzleArmed2: 'Мат в 2 хода — ваш ход!',
     puzzleSolved: 'Решено! Мат поставлен.',
-    puzzleTryAgain: 'Не в этот раз: перезагрузи пазл и попробуй снова.'
+    puzzleTryAgain: 'Не в этот раз: перезагрузи пазл и попробуй снова.',
+    moveInputLabel: 'Ввести ход',
+    moveInputPlaceholder: 'e4, Nf3, O-O или e2e4',
+    moveInputGo: 'Сделать ход',
+    moveInputIllegal: 'Такой ход сейчас невозможен.',
+    moveInputNotYourTurn: 'Сейчас не ваш ход.',
+    moveInputBusy: 'Дождитесь окончания анимации.',
+    moveInputGameOver: 'Партия окончена.',
+    scriptMoveN: 'Ход {n}',
+    scriptMoveCustom: 'Ход {n} • Свой ход',
+    scriptStepNext: 'Шаг {i}/{total} • Далее: {san}',
+    scriptStepDone: 'Шаг {total}/{total} (готово)',
+    scriptStatusCustom: 'Вы взяли игру на себя на ходу {n} ([ — шаг назад, ] — ход ИИ).',
+    scriptStatusLoaded: 'Загружено полуходов: {total}. Шаг {i}/{total} ([ и ] — шаги, стрелки — камера).',
+    loadCathedralOk: 'Собор загружен...',
+    loadCathedralFail: 'Собор не загрузился — играем без него',
+    loadPiece: 'Призываем статую: {name}...'
   }
 };
 

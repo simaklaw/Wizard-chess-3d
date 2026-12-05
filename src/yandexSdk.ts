@@ -53,6 +53,17 @@ function mapPlatformLang(lang: string | undefined): Language | null {
   return null; // not translated yet: keep the app default
 }
 
+// GameplayAPI must reflect real gameplay (not just tab visibility): the platform
+// uses it for ad timing and analytics. The UI reports whether a game is being
+// played right now (no menu, no cut-scene, game not finished).
+let gameplayWanted = true;
+let syncGameplayHook: (() => void) | null = null;
+
+export function setGameplayActive(active: boolean): void {
+  gameplayWanted = active;
+  syncGameplayHook?.();
+}
+
 export interface YandexSdkOptions {
   /** Adopt the platform language (called at most once, after init). */
   onPlatformLang?: (lang: Language) => void;
@@ -108,17 +119,16 @@ export function initYandexSdk(options: YandexSdkOptions = {}): Promise<YandexSdk
       const gameplay = ysdk.features?.GameplayAPI;
       let playing = false;
       const syncGameplay = () => {
-        const hidden = document.visibilityState === 'hidden';
-        if (hidden) {
-          if (playing) {
-            gameplay?.stop?.();
-            playing = false;
-          }
-        } else if (!playing) {
+        const shouldPlay = gameplayWanted && document.visibilityState !== 'hidden';
+        if (!shouldPlay && playing) {
+          gameplay?.stop?.();
+          playing = false;
+        } else if (shouldPlay && !playing) {
           gameplay?.start?.();
           playing = true;
         }
       };
+      syncGameplayHook = syncGameplay;
       syncGameplay();
       document.addEventListener('visibilitychange', syncGameplay);
     } catch (e) {

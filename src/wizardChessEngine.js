@@ -1795,13 +1795,13 @@ export function initWizardChess() {
             applyBoardStoneTexture(currentBoardStoneLook);
             scene.add(cathedralRoot);
 
-            bumpProgress('Cathedral Architecture Loaded...');
+            bumpProgress(getTranslations().loadCathedralOk);
             resolve();
           },
           (err) => {
             console.warn('Cathedral GLB load warning:', err);
             cathedralFailed = true;
-            bumpProgress('Cathedral failed to load - continuing without it');
+            bumpProgress(getTranslations().loadCathedralFail);
             resolve();
           }
         );
@@ -1830,7 +1830,7 @@ export function initWizardChess() {
               };
               pieceTemplates[`${type}_w`] = tpl;
               pieceTemplates[`${type}_b`] = tpl;
-              bumpProgress(`Summoned ${type.toUpperCase()} Statue...`);
+              bumpProgress(fmt(getTranslations().loadPiece, { name: type.toUpperCase() }));
               resolve();
             },
             (err) => {
@@ -1848,7 +1848,7 @@ export function initWizardChess() {
         emitEngineEvent('engineError', { kind: 'init', message: `Failed to load models: ${missingPieces.join(', ')}` });
         return;
       }
-      if (cathedralFailed && loaderText) loaderText.textContent = 'Cathedral failed to load - continuing without it';
+      if (cathedralFailed && loaderText) loaderText.textContent = getTranslations().loadCathedralFail;
       document.getElementById('loading-overlay')?.classList.add('hidden');
     }
 
@@ -2443,6 +2443,33 @@ export function initWizardChess() {
       if (checkmateState.winnerColor === 'w') return '1-0';
       if (checkmateState.winnerColor === 'b') return '0-1';
       return '1/2-1/2';
+    }
+
+    /**
+     * Plays one move typed as text (SAN "Nf3", "exd5", "O-O", "e8=Q" or coordinates "e2e4").
+     * Same gating as a board click. Returns { ok: true } or { ok: false, reason }
+     * with reason in 'empty' | 'notYourTurn' | 'busy' | 'gameOver' | 'illegal'.
+     */
+    function playMoveText(text) {
+      const raw = String(text || '').trim();
+      if (!raw) return { ok: false, reason: 'empty' };
+      if (gameOver) return { ok: false, reason: 'gameOver' };
+      if (isAnimatingMove || previewingPly !== null) return { ok: false, reason: 'busy' };
+      if (!scriptedGameActive && gameMode === 'single' && currentTurn !== playerColor) {
+        return { ok: false, reason: 'notYourTurn' };
+      }
+      let parsed = [];
+      try {
+        // Exactly one token: parseNotationToMoves would happily play a whole game.
+        if (/\s/.test(raw)) return { ok: false, reason: 'illegal' };
+        parsed = parseNotationToMoves(raw, { fen: getGameFen() });
+      } catch (e) {
+        return { ok: false, reason: 'illegal' };
+      }
+      if (parsed.length !== 1) return { ok: false, reason: 'illegal' };
+      const mv = parsed[0];
+      const done = executeChessMove(mv.fromR, mv.fromC, mv.toR, mv.toC, { promotion: mv.promotion });
+      return done ? { ok: true } : { ok: false, reason: 'illegal' };
     }
 
     function getGameFen() {
@@ -5434,7 +5461,9 @@ export function initWizardChess() {
     // =========================================================================
     // Chess Notation Parser & Step-Through Choreography:
     // parsing lives in the pure, unit-tested src/chess/notation.js module.
+    const fmt = (tpl, vars) => tpl.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? vars[k] : ''));
     function updateScriptBarUI() {
+      const tr = getTranslations();
       const label = document.getElementById('script-step-label');
       const statusMsg = document.getElementById('script-status-msg');
       const prevBtn = document.getElementById('btn-script-prev');
@@ -5443,14 +5472,14 @@ export function initWizardChess() {
       const total = scriptMoves.length;
       if (label) {
         if (total === 0) {
-          label.textContent = `Move ${moveHistory.length}`;
+          label.textContent = fmt(tr.scriptMoveN, { n: moveHistory.length });
         } else if (scriptDeviated) {
-          label.textContent = `Move ${moveHistory.length} • Custom Takeover`;
+          label.textContent = fmt(tr.scriptMoveCustom, { n: moveHistory.length });
         } else if (scriptCursor < total) {
           const nextSan = scriptMoves[scriptCursor].san;
-          label.textContent = `Step ${scriptCursor}/${total} • Next: ${nextSan}`;
+          label.textContent = fmt(tr.scriptStepNext, { i: scriptCursor, total, san: nextSan });
         } else {
-          label.textContent = `Step ${total}/${total} (Done)`;
+          label.textContent = fmt(tr.scriptStepDone, { total });
         }
       }
       if (prevBtn) {
@@ -5461,9 +5490,9 @@ export function initWizardChess() {
       }
       if (statusMsg && total > 0) {
         if (scriptDeviated) {
-          statusMsg.textContent = `Custom takeover active at Move ${moveHistory.length} (Use [ to step back or ] for AI move).`;
+          statusMsg.textContent = fmt(tr.scriptStatusCustom, { n: moveHistory.length });
         } else {
-          statusMsg.textContent = `Loaded ${total} half-moves. Step ${scriptCursor}/${total} ready (Use [ and ] to step, Arrow keys to rotate cam).`;
+          statusMsg.textContent = fmt(tr.scriptStatusLoaded, { total, i: scriptCursor });
         }
       }
     }
@@ -6811,6 +6840,7 @@ export function initWizardChess() {
       getGamePgn,
       getGameFen,
       getQuickEval,
+      playMoveText,
       BOARD_STONE_LOOKS,
       isKingInCheck,
       captureScreenshot: async (filename) => {
