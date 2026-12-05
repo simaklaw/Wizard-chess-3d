@@ -496,8 +496,10 @@ test('PGN export: engine builder, headers, result and UI download button', () =>
   assert.ok(engineJs.includes("if (checkmateState.winnerColor === 'w') return '1-0';"), 'checkmate must map to 1-0/0-1');
   assert.ok(engineJs.includes("return '1/2-1/2';"), 'stalemate and draws must map to 1/2-1/2');
   assert.ok(engineJs.includes('function getGamePgn('), 'engine must build a PGN string');
-  assert.ok(engineJs.includes('[Event "Wizard Chess 3D"]'), 'PGN must include the Event header');
-  assert.ok(engineJs.includes('[Variant "Chess960"]'), 'Chess960 games must declare the variant');
+  const pgnJs = fs.readFileSync(path.join(ROOT, 'src/chess/pgn.js'), 'utf-8');
+  assert.ok(pgnJs.includes('[Event "Wizard Chess 3D"]'), 'PGN must include the Event header');
+  assert.ok(pgnJs.includes('[Variant "Chess960"]'), 'Chess960 games must declare the variant');
+  assert.ok(engineJs.includes("from './chess/pgn.js'"), 'engine must use the pure PGN module');
   assert.ok(engineJs.includes('function chess960StartFen('), 'Chess960 PGN must embed the starting FEN');
   assert.ok(engineJs.includes('getGamePgn,'), 'engine API must expose getGamePgn');
   assert.ok(engineBusTs.includes('getGamePgn(): string;'), 'WizardChessApi must type getGamePgn');
