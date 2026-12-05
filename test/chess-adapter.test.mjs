@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildCoreState, castlingRights, halfmoveClock, drawReason, toCoreBoard } from '../src/chess/engineAdapter.js';
+import { positionKey } from '../src/chess/rules.js';
+
+const empty = () => Array.from({ length: 8 }, () => Array(8).fill(null));
+const put = (b, r, c, type, color, hasMoved = false) => { b[r][c] = { type, color, hasMoved }; };
+
+test('castling rights come from unmoved kings and unmoved same-colour rooks on the home rank', () => {
+  const b = empty();
+  put(b, 7, 4, 'king', 'w'); put(b, 7, 0, 'rook', 'w'); put(b, 7, 7, 'rook', 'w', true);
+  put(b, 0, 4, 'king', 'b', true); put(b, 0, 0, 'rook', 'b');
+  const r = castlingRights(b);
+  assert.deepEqual(r.w, { 0: true });
+  assert.deepEqual(r.b, {}, 'a moved king forfeits both rights');
+});
+
+test('Chess960: rights are keyed by the actual rook file', () => {
+  const b = empty();
+  put(b, 7, 3, 'king', 'w'); put(b, 7, 1, 'rook', 'w'); put(b, 7, 6, 'rook', 'w');
+  assert.deepEqual(castlingRights(b).w, { 1: true, 6: true });
+});
+
+test('halfmove clock counts plies since the last pawn move or capture', () => {
+  const h = (pieceType, capture = false) => ({ move: { pieceType, capture } });
+  assert.equal(halfmoveClock([]), 0);
+  assert.equal(halfmoveClock([h('pawn'), h('knight'), h('knight')]), 2);
+  assert.equal(halfmoveClock([h('knight'), h('rook', true), h('rook'), h('king')]), 2);
+  assert.equal(halfmoveClock([{}, h('knight')]), 1, 'stops at an entry without move data');
+});
+
+test('buildCoreState maps pieces, en passant target and move counters', () => {
+  const b = empty();
+  put(b, 7, 4, 'king', 'w'); put(b, 0, 4, 'king', 'b'); put(b, 6, 0, 'pawn', 'w');
+  const s = buildCoreState({ boardState: b, turn: 'b', enPassantTarget: { r: 5, c: 3, extra: 1 }, moveHistory: new Array(5).fill({ move: { pieceType: 'pawn' } }) });
+  assert.equal(s.board[6][0].type, 'p');
+  assert.equal(s.turn, 'b');
+  assert.deepEqual(s.ep, { r: 5, c: 3 });
+  assert.equal(s.fullmove, 3);
+  assert.equal(s.halfmove, 0);
+  assert.deepEqual(toCoreBoard(b)[7][4], { type: 'k', color: 'w' });
+});
+
+test('drawReason: insufficient material, fifty-move rule, threefold repetition', () => {
+  const kk = empty(); put(kk, 7, 4, 'king', 'w'); put(kk, 0, 4, 'king', 'b');
+  const st = buildCoreState({ boardState: kk, turn: 'w', enPassantTarget: null, moveHistory: [] });
+  assert.equal(drawReason(st, {}), 'insufficientMaterial');
+
+  const b = empty(); put(b, 7, 4, 'king', 'w'); put(b, 0, 4, 'king', 'b'); put(b, 6, 0, 'pawn', 'w');
+  const s = buildCoreState({ boardState: b, turn: 'w', enPassantTarget: null, moveHistory: [] });
+  assert.equal(drawReason(s, {}), null);
+  assert.equal(drawReason({ ...s, halfmove: 100 }, {}), 'fiftyMoveRule');
+  assert.equal(drawReason(s, { [positionKey(s)]: 2 }), null);
+  assert.equal(drawReason(s, { [positionKey(s)]: 3 }), 'threefoldRepetition');
+});

@@ -4,12 +4,13 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { wizardChessAudio } from './wizardChessAudio.ts';
 import { getTranslations, getLanguage, setLanguage as setI18nLanguage, subscribeLanguage } from './i18n.ts';
-import { insufficientMaterial as coreInsufficientMaterial, positionKey as corePositionKey, legalMoves as coreLegalMoves, moveToSan as coreMoveToSan, squareName as coreSquareName, stateToFen as coreStateToFen } from './chess/rules.js';
+import { positionKey as corePositionKey, legalMoves as coreLegalMoves, moveToSan as coreMoveToSan, squareName as coreSquareName, stateToFen as coreStateToFen } from './chess/rules.js';
 import { searchBestMove as coreSearchBestMove } from './chess/aiSearch.js';
 import { emitEngineEvent } from './engineBus.ts';
 import { parseNotationToMoves } from './chess/notation.js';
 import { TIME_CONTROLS, DEFAULT_TIME_CONTROL, formatClockTime } from './chess/timeControls.js';
 import { generateChess960BackRow, chess960StartFen as buildChess960StartFen } from './chess/chess960.js';
+import { toCoreBoard as adapterToCoreBoard, buildCoreState as adapterBuildCoreState, halfmoveClock as adapterHalfmoveClock, drawReason } from './chess/engineAdapter.js';
 import { createClock, resetClock, addIncrement, stepClock } from './chess/clock.js';
 import { buildPgn } from './chess/pgn.js';
 import { BOARD_STONE_LOOKS } from './boardStoneLooks.js';
@@ -2652,52 +2653,24 @@ export function initWizardChess() {
     // =========================================================================
     let repetitionCounts = {};
 
-    const ENGINE_TYPE_TO_CORE = { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', king: 'k' };
-
     function toCoreBoard() {
-      return boardState.map((row) => row.map((p) => (p ? { type: ENGINE_TYPE_TO_CORE[p.type], color: p.color } : null)));
+      return adapterToCoreBoard(boardState);
     }
 
     function buildCoreState(turn = currentTurn) {
-      const castling = { w: {}, b: {} };
-      for (const color of ['w', 'b']) {
-        const home = color === 'w' ? 7 : 0;
-        const king = boardState[home].find((p) => p && p.type === 'king' && p.color === color);
-        if (!king || king.hasMoved) continue; // a king that moved forfeits both rights
-        for (let c = 0; c < 8; c++) {
-          const p = boardState[home][c];
-          if (p && p.type === 'rook' && p.color === color && !p.hasMoved) {
-            castling[color][c] = true;
-          }
-        }
-      }
-      return {
-        board: toCoreBoard(),
-        turn,
-        castling,
-        ep: enPassantTarget ? { r: enPassantTarget.r, c: enPassantTarget.c } : null,
-        halfmove: getHalfmoveClock(),
-        fullmove: Math.floor(moveHistory.length / 2) + 1
-      };
+      return adapterBuildCoreState({ boardState, turn, enPassantTarget, moveHistory });
     }
 
     function getHalfmoveClock() {
-      let n = 0;
-      for (let i = moveHistory.length - 1; i >= 0; i--) {
-        const m = moveHistory[i] && moveHistory[i].move;
-        if (!m) break;
-        if (m.pieceType === 'pawn' || m.capture) break;
-        n++;
-      }
-      return n;
+      return adapterHalfmoveClock(moveHistory);
     }
 
     function getDrawMessage() {
       const t = getTranslations();
-      if (coreInsufficientMaterial({ board: toCoreBoard() })) return t.drawInsufficientMaterial;
-      if (getHalfmoveClock() >= 100) return t.drawFiftyMoveRule;
-      const key = corePositionKey(buildCoreState());
-      if ((repetitionCounts[key] || 0) >= 3) return t.drawThreefoldRepetition;
+      const reason = drawReason(buildCoreState(), repetitionCounts);
+      if (reason === 'insufficientMaterial') return t.drawInsufficientMaterial;
+      if (reason === 'fiftyMoveRule') return t.drawFiftyMoveRule;
+      if (reason === 'threefoldRepetition') return t.drawThreefoldRepetition;
       return null;
     }
 
