@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test';
 //
 // One sequential test on purpose: a single WebGL boot (SwiftShader in CI is
 // slow) covers boot, scripted history and the menu drawer round-trip.
-test('boot: 3D engine, scripted autotest history, menu drawer', async ({ page }) => {
+test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   test.setTimeout(360000);
   await page.goto('/');
 
