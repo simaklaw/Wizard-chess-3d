@@ -352,7 +352,12 @@ export function makeMove(state, move) {
   const piece = board[move.from.r][move.from.c];
   if (!piece) throw new Error('makeMove: no piece on ' + move.from.r + ',' + move.from.c);
   const isPawn = piece.type === 'p';
-  const captured = move.isEnPassant ? board[move.from.r][move.to.c] : board[move.to.r][move.to.c];
+  // Castling never captures: in Chess960 the king may land on its own rook's square.
+  const captured = move.castle
+    ? null
+    : move.isEnPassant
+      ? board[move.from.r][move.to.c]
+      : board[move.to.r][move.to.c];
   const home = piece.color === 'w' ? 7 : 0;
   const rookPiece = move.castle ? board[home][move.castleRookFrom] : null;
 
@@ -374,7 +379,9 @@ export function makeMove(state, move) {
   } else if (piece.type === 'r' && move.from.r === home) {
     castling = clearRight(castling, piece.color, move.from.c);
   }
-  if (captured && captured.type === 'r') {
+  // A captured rook only invalidates a right when it stood on its home rank
+  // (a rook that wandered to the same file elsewhere carries no right).
+  if (captured && captured.type === 'r' && move.to.r === (captured.color === 'w' ? 7 : 0)) {
     castling = clearRight(castling, captured.color, move.to.c);
   }
 
