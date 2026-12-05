@@ -2004,6 +2004,10 @@ export function initWizardChess() {
     }
 
     let enPassantTarget = null;
+    // Bumped whenever the position is replaced (reset, undo, history preview,
+    // saved-game restore). An async AI/hint result computed for an older epoch
+    // is discarded instead of being played on the new position.
+    let gameEpoch = 0;
     const moveHistoryNotation = [];
 
     function updateMoveHistoryDOM() {
@@ -2085,6 +2089,7 @@ export function initWizardChess() {
     }
 
     function restoreBoardSnapshot(snap) {
+      gameEpoch++;
       if (!snap) return false;
       if (aiTimer) {
         clearTimeout(aiTimer);
@@ -2242,15 +2247,27 @@ export function initWizardChess() {
       hintTimer = setTimeout(clearHintHighlight, 6000);
     }
 
-    function getBestHintMove() {
+    async function getBestHintMove() {
       if (gameOver || isAnimatingMove || scriptedGameActive || previewingPly !== null) return null;
-      const state = buildCoreState(currentTurn);
+      const epoch = gameEpoch;
+      const hintColor = currentTurn;
+      const state = buildCoreState(hintColor);
+      const hintOptions = { depth: 3, jitter: 0, nodeLimit: 200000 };
       let result = null;
       try {
-        result = coreSearchBestMove(state, { depth: 3, jitter: 0, nodeLimit: 200000 });
+        result = await requestAiSearch(state, hintOptions);
       } catch (e) {
-        return null;
+        result = null;
       }
+      if (!result) {
+        // Worker unavailable: bounded main-thread fallback (never the full-size search).
+        try {
+          result = coreSearchBestMove(state, { depth: 2, jitter: 0, nodeLimit: 60000 });
+        } catch (e) {
+          return null;
+        }
+      }
+      if (engineDisposed || epoch !== gameEpoch || currentTurn !== hintColor || gameOver || isAnimatingMove || previewingPly !== null) return null;
       const chosen = coreMoveToEngineMove(result && result.move);
       if (!chosen || !isEngineLegalMove(currentTurn, chosen)) return null;
       const legal = coreLegalMoves(state);
@@ -2534,6 +2551,7 @@ export function initWizardChess() {
         emitEngineEvent('previewChanged', { previewingPly: null, totalPlies: moveHistory.length });
       } catch (e) {}
 
+      maybeScheduleAIMove();
       return true;
     }
 
@@ -2749,6 +2767,7 @@ export function initWizardChess() {
 
     function stepChessClocks(dt) {
       if (gameOver || !isClockRunning || currentTimeControl === 'untimed') return;
+      if (previewingPly !== null) return; // previewing history must not burn (or refund) clock time
       if (currentTurn === 'w') {
         clockWhiteSeconds = Math.max(0, clockWhiteSeconds - dt);
         const wholeSec = Math.floor(clockWhiteSeconds);
@@ -2947,6 +2966,7 @@ export function initWizardChess() {
     }
 
     function resetChessBoard(orientCamera = true, preserveScript = false) {
+      gameEpoch++;
       if (aiTimer) {
         clearTimeout(aiTimer);
         aiTimer = null;
@@ -4222,7 +4242,7 @@ export function initWizardChess() {
       // otherwise be locked out forever. No tween in flight cannot mean
       // "an animation is running".
       if (isAnimatingMove && activeMoveTweens.length === 0) isAnimatingMove = false;
-      if (isAnimatingMove || gameOver) return false;
+      if (isAnimatingMove || gameOver || previewingPly !== null) return false;
       if (piece.color !== currentTurn) return false;
       clearHintHighlight();
 
@@ -5120,7 +5140,7 @@ export function initWizardChess() {
       );
     }
 
-    function chooseSmartAIMove(color) {
+    function chooseSmartAIMove(color, { fallback = false } = {}) {
       const legalMoves = getAllLegalMoves(color);
       if (legalMoves.length === 0) return null;
 
@@ -5142,7 +5162,12 @@ export function initWizardChess() {
       }
 
       // 3. Depth >= 1 tiers: pure core search (same code the Web Worker runs)
-      const result = coreSearchBestMove(buildCoreState(color), getAiSearchProfile());
+      const profile = getAiSearchProfile();
+      // The fallback runs on the render thread: cap it so a dead worker cannot freeze the game.
+      const bounded = fallback
+        ? { ...profile, depth: Math.min(profile.depth || 3, 3), nodeLimit: Math.min(profile.nodeLimit || 150000, 150000) }
+        : profile;
+      const result = coreSearchBestMove(buildCoreState(color), bounded);
       const chosen = coreMoveToEngineMove(result && result.move);
       if (chosen && isEngineLegalMove(color, chosen)) return chosen;
       return legalMoves[0];
@@ -5153,11 +5178,33 @@ export function initWizardChess() {
     let aiWorkerUnavailable = false;
     let aiWorkerRequestId = 0;
 
+    const pendingAiRequests = new Set();
+
+    function dropAiWorker(markUnavailable) {
+      if (markUnavailable) aiWorkerUnavailable = true;
+      if (aiWorkerInstance) {
+        try { aiWorkerInstance.terminate(); } catch (e) { /* already gone */ }
+        aiWorkerInstance = null;
+      }
+      // Nobody will answer these any more: let callers fall back right away.
+      for (const settle of [...pendingAiRequests]) settle(null);
+      pendingAiRequests.clear();
+    }
+
     function getAiWorker() {
       if (aiWorkerUnavailable) return null;
       if (aiWorkerInstance) return aiWorkerInstance;
       try {
-        aiWorkerInstance = new Worker(new URL('./chess/aiWorker.js', import.meta.url), { type: 'module' });
+        const worker = new Worker(new URL('./chess/aiWorker.js', import.meta.url), { type: 'module' });
+        // A module worker that fails to load (404, CSP, unsupported) reports it
+        // asynchronously through 'error', never from the constructor.
+        worker.addEventListener('error', () => {
+          if (aiWorkerInstance === worker) dropAiWorker(true);
+        });
+        worker.addEventListener('messageerror', () => {
+          if (aiWorkerInstance === worker) dropAiWorker(false);
+        });
+        aiWorkerInstance = worker;
       } catch (e) {
         aiWorkerUnavailable = true;
         return null;
@@ -5174,25 +5221,35 @@ export function initWizardChess() {
         }
         const id = ++aiWorkerRequestId;
         let settled = false;
+        let timeout = null;
         const finish = (value) => {
-          if (!settled) {
-            settled = true;
-            resolve(value);
-          }
-        };
-        const timeout = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeout);
           worker.removeEventListener('message', onMessage);
+          pendingAiRequests.delete(finish);
+          resolve(value);
+        };
+        // A timed-out search keeps burning CPU inside the worker and would
+        // queue every later request behind it: kill it (a fresh one is spawned
+        // on demand) instead of merely ignoring the late reply.
+        timeout = setTimeout(() => {
+          if (settled) return;
+          if (aiWorkerInstance === worker) dropAiWorker(false);
           finish(null);
         }, 10000);
         const onMessage = (event) => {
           const data = event && event.data;
           if (!data || data.id !== id) return;
-          clearTimeout(timeout);
-          worker.removeEventListener('message', onMessage);
           finish(data.error ? null : data.result);
         };
+        pendingAiRequests.add(finish);
         worker.addEventListener('message', onMessage);
-        worker.postMessage({ id, state: coreState, options });
+        try {
+          worker.postMessage({ id, state: coreState, options });
+        } catch (e) {
+          finish(null);
+        }
       });
     }
 
@@ -5204,19 +5261,39 @@ export function initWizardChess() {
       const result = await requestAiSearch(buildCoreState(color), getAiSearchProfile());
       const chosen = coreMoveToEngineMove(result && result.move);
       if (chosen && isEngineLegalMove(color, chosen)) return chosen;
-      // Fallback: main-thread core search (worker unavailable or timed out)
-      return chooseSmartAIMove(color);
+      // Fallback: bounded main-thread core search (worker unavailable or timed out)
+      return chooseSmartAIMove(color, { fallback: true });
     }
 
+    // Epoch of the search currently in flight (-1: none). A search that belongs to a
+    // replaced position no longer blocks new ones.
+    let aiSearchEpoch = -1;
+
     async function triggerAIMoveNow() {
-      if (isAnimatingMove || gameOver) return false;
-      const chosen = await chooseSmartAIMoveAsync(currentTurn);
-      if (!chosen || isAnimatingMove || gameOver) return false;
-      const aiPromotion = chosen.promotion
-        ? { promotion: PROMO_CORE_TO_TYPE[chosen.promotion] || 'queen' }
-        : {};
-      if (chosen.castle) aiPromotion.castle = true;
-      return executeChessMove(chosen.fromR, chosen.fromC, chosen.toR, chosen.toC, aiPromotion);
+      if (isAnimatingMove || gameOver || aiSearchEpoch === gameEpoch || previewingPly !== null) return false;
+      const epoch = gameEpoch;
+      const color = currentTurn;
+      aiSearchEpoch = epoch;
+      let stale = false;
+      try {
+        const chosen = await chooseSmartAIMoveAsync(color);
+        // The position may have been reset/undone/restored (or the engine torn
+        // down) while the search ran: a stale answer must not be played.
+        stale = engineDisposed || epoch !== gameEpoch || currentTurn !== color || previewingPly !== null;
+        if (stale || !chosen || isAnimatingMove || gameOver) return false;
+        const aiPromotion = chosen.promotion
+          ? { promotion: PROMO_CORE_TO_TYPE[chosen.promotion] || 'queen' }
+          : {};
+        if (chosen.castle) aiPromotion.castle = true;
+        return executeChessMove(chosen.fromR, chosen.fromC, chosen.toR, chosen.toC, aiPromotion);
+      } catch (e) {
+        console.error('AI move failed', e);
+        return false;
+      } finally {
+        if (aiSearchEpoch === epoch) aiSearchEpoch = -1;
+        // A discarded result must not leave the AI's turn without a scheduled move.
+        if (stale && !engineDisposed) maybeScheduleAIMove();
+      }
     }
 
     function maybeScheduleAIMove() {
@@ -7154,10 +7231,7 @@ export function initWizardChess() {
         clearTimeout(aiTimer);
         aiTimer = null;
       }
-      if (aiWorkerInstance) {
-        try { aiWorkerInstance.terminate(); } catch (e) {}
-        aiWorkerInstance = null;
-      }
+      dropAiWorker(false); // terminates the worker and settles pending requests
       window.removeEventListener('resize', onWindowResize);
       disposeSceneResources(scene);
       try {

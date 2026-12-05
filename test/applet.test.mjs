@@ -542,3 +542,13 @@ test('Small polish: favicon, color-scheme, document lang sync, reduced motion, a
   assert.ok(appTsx.includes('aria-label={t.themeToggleTitle}'), 'theme toggle must have an accessible label');
   assert.ok(stylesCss.includes('prefers-reduced-motion'), 'HUD must respect reduced motion preference');
 });
+
+test('AI/engine race guards: epoch invalidation, worker lifecycle, frozen clocks while previewing', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  assert.ok(/function restoreBoardSnapshot\(snap\) \{\s*gameEpoch\+\+;/.test(engineJs), 'restore must invalidate in-flight searches');
+  assert.ok(/function resetChessBoard\([^)]*\) \{\s*gameEpoch\+\+;/.test(engineJs), 'reset must invalidate in-flight searches');
+  assert.ok(engineJs.includes('epoch !== gameEpoch'), 'stale AI results must be discarded');
+  assert.ok(engineJs.includes("worker.addEventListener('error'"), 'worker load/runtime errors must be handled');
+  assert.ok(engineJs.includes('function dropAiWorker('), 'timed-out/failed workers must be terminated');
+  assert.ok(/if \(previewingPly !== null\) return;[^\n]*\n\s+if \(currentTurn === 'w'\)/.test(engineJs), 'clocks must not tick while previewing history');
+});

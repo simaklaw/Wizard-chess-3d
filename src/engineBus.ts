@@ -122,7 +122,7 @@ export interface WizardChessApi {
   setRenderQuality(q: "low" | "medium" | "high"): "low" | "medium" | "high";
   getRenderQuality(): "low" | "medium" | "high";
   /** Best move for the side to move (quick main-thread search) or null. */
-  getBestHintMove(): { from: string; to: string; san: string; score: number } | null;
+  getBestHintMove(): Promise<{ from: string; to: string; san: string; score: number } | null>;
   getMoveHistoryNotation(): MoveRow[];
   updateMoveHistoryDOM(): void;
   previewHistoryPly(idx: number): boolean;
