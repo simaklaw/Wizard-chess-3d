@@ -4,6 +4,9 @@ export interface Translations {
   brandTitle: string;
   loaderTitle: string;
   loaderText: string;
+  engineErrorTitle: string;
+  engineErrorText: string;
+  engineErrorReload: string;
   turnWhite: string;
   turnBlack: string;
   checkSuffix: string;
@@ -188,6 +191,9 @@ export const translations: Record<Language, Translations> = {
     brandTitle: 'Wizard Chess',
     loaderTitle: 'Wizard Chess',
     loaderText: 'Summoning Sanctum Architecture & Sculpted Pieces…',
+    engineErrorTitle: 'The sanctum could not be opened',
+    engineErrorText: 'The 3D view stopped working (WebGL is unavailable or the graphics context was lost). Your game is saved automatically. Reload to continue.',
+    engineErrorReload: 'Reload',
     turnWhite: 'White to Move',
     turnBlack: 'Black to Move',
     checkSuffix: ' (Check!)',
@@ -358,6 +364,9 @@ export const translations: Record<Language, Translations> = {
     brandTitle: 'Wizard Chess',
     loaderTitle: 'Wizard Chess',
     loaderText: 'Призыв архитектуры святилища и каменных фигур…',
+    engineErrorTitle: 'Не удалось открыть святилище',
+    engineErrorText: 'Трёхмерная сцена перестала работать (нет WebGL или потерян графический контекст). Партия сохраняется автоматически. Перезагрузите страницу, чтобы продолжить.',
+    engineErrorReload: 'Перезагрузить',
     turnWhite: 'Ход белых',
     turnBlack: 'Ход чёрных',
     checkSuffix: ' (Шах!)',

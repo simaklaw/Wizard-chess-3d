@@ -38,6 +38,8 @@ export default function App() {
   const [historyList, setHistoryList] = useState<MoveRow[]>([]);
   const [previewPly, setPreviewPly] = useState<number | null>(null);
   const [isTourActive, setIsTourActive] = useState(false);
+  // Non-null when the 3D engine cannot run: replaces the (otherwise endless) loader.
+  const [engineError, setEngineError] = useState<null | 'init' | 'contextLost'>(null);
   const [restoredNotice, setRestoredNotice] = useState(false);
   const [fenCopied, setFenCopied] = useState(false);
   const [evalScore, setEvalScore] = useState<number | null>(null);
@@ -148,7 +150,8 @@ export default function App() {
         // Chunk failed to load (offline first visit, etc.): allow a re-init
         // attempt on the next mount instead of leaving the app wedged.
         initializedRef.current = false;
-        console.error('Failed to load the Wizard Chess engine chunk', e);
+        console.error('Failed to start the Wizard Chess engine', e);
+        if (active) setEngineError('init');
       }
     })();
     // Unmount cleanup: tear down the WebGL engine (renderer, geometries,
@@ -164,6 +167,8 @@ export default function App() {
       initializedRef.current = false;
     };
   }, []);
+
+  useEffect(() => onEngineEvent('engineError', (payload) => setEngineError(payload.kind)), []);
 
   useEffect(() => {
     return onEngineEvent('boardStoneChanged', (payload) => {
@@ -603,6 +608,16 @@ export default function App() {
         </div>
         <div id="loader-text">{t.loaderText}</div>
       </div>
+
+      {engineError && (
+        <div id="engine-error-overlay" role="alertdialog" aria-modal="true" aria-labelledby="engine-error-title" aria-describedby="engine-error-text">
+          <div id="engine-error-title" className="loader-title">{t.engineErrorTitle}</div>
+          <p id="engine-error-text">{t.engineErrorText}</p>
+          <button type="button" className="hud-btn" autoFocus onClick={() => window.location.reload()}>
+            {t.engineErrorReload}
+          </button>
+        </div>
+      )}
 
       <div id="canvas-container"></div>
 
