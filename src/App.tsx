@@ -603,7 +603,7 @@ export default function App() {
     <>
       <div id="loading-overlay">
         <div className="loader-title">{t.loaderTitle}</div>
-        <div className="loader-bar-wrap">
+        <div className="loader-bar-wrap" role="progressbar" aria-label="Loading" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
           <div className="loader-bar" id="loader-bar"></div>
         </div>
         <div id="loader-text">{t.loaderText}</div>

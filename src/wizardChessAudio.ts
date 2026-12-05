@@ -64,6 +64,16 @@ class WizardChessAudioEngine {
     }
   }
 
+  /** Pauses audio processing (hidden tab / teardown). Safe to call before init. */
+  public suspend(): void {
+    if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+  }
+
+  /** Resumes after suspend(); only if the context was already created. */
+  public resume(): void {
+    if (this.ctx && this.ctx.state === 'suspended' && !this.isMuted) this.ctx.resume().catch(() => {});
+  }
+
   private ensureRunning(): boolean {
     if (!this.initialized) {
       this.init();

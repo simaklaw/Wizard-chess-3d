@@ -44,7 +44,7 @@ test('Simplified Single-Player HUD in src/App.tsx excludes speed sliders, notati
   }
 });
 
-test('All 7 compressed 3D assets (.glb.gz.b64) decode and gunzip to valid glTF 2.0 binary models', () => {
+test('All 7 compressed 3D assets (.glb.gz) gunzip to valid glTF 2.0 binary models', () => {
   const expectedModels = [
     'option8_cathedral',
     'pawn_white',
@@ -56,12 +56,10 @@ test('All 7 compressed 3D assets (.glb.gz.b64) decode and gunzip to valid glTF 2
   ];
 
   for (const name of expectedModels) {
-    const b64Path = path.join(ROOT, 'public/assets/glb', `${name}.glb.gz.b64`);
-    assert.ok(fs.existsSync(b64Path), `Missing 3D asset ${b64Path}`);
-    const b64Text = fs.readFileSync(b64Path, 'utf-8').trim();
-    assert.ok(b64Text.length > 1000, `Asset ${name}.glb.gz.b64 is unexpectedly small`);
-
-    const gzBuf = Buffer.from(b64Text, 'base64');
+    const gzPath = path.join(ROOT, 'public/assets/glb', `${name}.glb.gz`);
+    assert.ok(fs.existsSync(gzPath), `Missing 3D asset ${gzPath}`);
+    const gzBuf = fs.readFileSync(gzPath);
+    assert.ok(gzBuf.length > 1000, `Asset ${name}.glb.gz is unexpectedly small`);
     const glbBuf = zlib.gunzipSync(gzBuf);
 
     const magic = glbBuf.toString('ascii', 0, 4);
@@ -406,7 +404,13 @@ test('Engine lifecycle: dispose() tears down renderer, worker, and listeners; Ap
   assert.ok(engineJs.includes('function disposeWizardChess('), 'engine must implement disposeWizardChess');
   assert.ok(engineJs.includes('dispose: disposeWizardChess'), 'dispose must be exposed in the engine API');
   assert.ok(engineJs.includes('aiWorkerInstance.terminate()'), 'dispose must terminate the AI worker');
-  assert.ok(engineJs.includes("window.removeEventListener('resize', onWindowResize)"), 'dispose must remove the resize listener');
+  assert.ok(engineJs.includes("listen(window, 'resize', onWindowResize)"), 'resize listener must be registered through the teardown registry');
+  assert.ok(engineJs.includes('for (const fn of teardownFns.splice(0))'), 'dispose must run every registered teardown');
+  assert.ok(!/window\.addEventListener\(/.test(engineJs), 'global listeners must go through listen() so dispose can remove them');
+  assert.ok(engineJs.includes('orbitControls.dispose()'), 'dispose must release OrbitControls listeners');
+  assert.ok(engineJs.includes('cancelAnimationFrame(rafId)'), 'dispose/hidden tab must cancel the render loop');
+  assert.ok(engineJs.includes("'visibilitychange'"), 'render loop must pause on a hidden tab');
+  assert.ok(!/new THREE\.(Plane|Ring|Circle)Geometry/.test(engineJs.slice(engineJs.indexOf('function showSquareHighlights'), engineJs.indexOf('function showSquareHighlights') + 1500)), 'square highlights must reuse shared geometries');
   assert.ok(engineJs.includes('renderer.dispose()'), 'dispose must dispose the WebGL renderer');
   assert.ok(engineJs.includes('forceContextLoss'), 'dispose must force WebGL context loss');
   assert.ok(engineJs.includes('if (engineDisposed) return;'), 'animate loop and startup must stop after dispose');
