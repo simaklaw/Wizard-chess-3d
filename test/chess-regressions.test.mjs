@@ -98,3 +98,19 @@ for (const puzzle of ALL_PUZZLES) {
 test('standard start position still has 20 legal moves (sanity)', () => {
   assert.equal(legalMoves(createInitialState()).length, 20);
 });
+
+test('fenToState rejects malformed FEN with a clear error instead of corrupting the board', () => {
+  assert.throws(() => fenToState(''), /Invalid FEN/);
+  assert.throws(() => fenToState('8/8/8 w - - 0 1'), /8 ranks/);
+  assert.throws(() => fenToState('9/8/8/8/8/8/8/8 w - - 0 1'), /Invalid FEN/);
+  assert.throws(() => fenToState('rnbqkbnr/ppppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1'), /Invalid FEN/);
+  assert.throws(() => fenToState('rnbqkbnx/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1'), /Invalid FEN/);
+  assert.throws(() => fenToState('8/8/8/8/8/8/8/8 x - - 0 1'), /side to move/);
+  assert.doesNotThrow(() => fenToState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'));
+});
+
+test('formatClockTime never prints NaN for missing values', async () => {
+  const { formatClockTime } = await import('../src/chess/timeControls.js');
+  assert.equal(formatClockTime(undefined), '--:--');
+  assert.equal(formatClockTime(null), '--:--');
+});

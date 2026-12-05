@@ -419,19 +419,24 @@ export function perft(state, depth) {
 // ---------------------------------------------------------------------------
 
 export function fenToState(fen) {
+  if (typeof fen !== 'string' || !fen.trim()) throw new Error('Invalid FEN: empty');
   const parts = fen.trim().split(/\s+/);
   const rows = parts[0].split('/');
+  if (rows.length !== 8) throw new Error(`Invalid FEN: expected 8 ranks, got ${rows.length}`);
+  if (parts[1] && parts[1] !== 'w' && parts[1] !== 'b') throw new Error(`Invalid FEN: bad side to move "${parts[1]}"`);
   const board = Array.from({ length: 8 }, () => Array(8).fill(null));
   for (let i = 0; i < 8; i++) {
     let c = 0;
     for (const ch of rows[i]) {
-      if (/\d/.test(ch)) {
+      if (/[1-8]/.test(ch)) {
         c += Number(ch);
         continue;
       }
+      if (!/[pnbrqkPNBRQK]/.test(ch) || c > 7) throw new Error(`Invalid FEN: bad rank "${rows[i]}"`);
       board[i][c] = { type: ch.toLowerCase(), color: ch === ch.toUpperCase() ? 'w' : 'b' };
       c++;
     }
+    if (c !== 8) throw new Error(`Invalid FEN: rank "${rows[i]}" does not have 8 files`);
   }
   const castling = { w: {}, b: {} };
   if (parts[2] && parts[2] !== '-') {

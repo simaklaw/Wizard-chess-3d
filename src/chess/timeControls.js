@@ -27,6 +27,7 @@ export const DEFAULT_TIME_CONTROL = 'rapid_10_0';
  * @returns {string}
  */
 export function formatClockTime(seconds) {
+  if (typeof seconds !== 'number') return '--:--'; // undefined/null/strings: never print "NaN:NaN"
   if (seconds === Infinity || Number.isNaN(seconds)) return '∞';
   const s = Math.max(0, Math.ceil(seconds));
   const mins = Math.floor(s / 60);
