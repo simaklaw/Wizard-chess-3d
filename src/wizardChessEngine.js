@@ -9,6 +9,9 @@ import { searchBestMove as coreSearchBestMove } from './chess/aiSearch.js';
 import { emitEngineEvent } from './engineBus.ts';
 import { parseNotationToMoves } from './chess/notation.js';
 import { TIME_CONTROLS, DEFAULT_TIME_CONTROL, formatClockTime } from './chess/timeControls.js';
+import { generateChess960BackRow, chess960StartFen as buildChess960StartFen } from './chess/chess960.js';
+import { buildPgn } from './chess/pgn.js';
+import { BOARD_STONE_LOOKS } from './boardStoneLooks.js';
 import { compactSnapshot, normalizeSnapshot, isSquareIndex, KNOWN_DIFFICULTIES } from './chess/snapshot.js';
 
 /** @type {any} */
@@ -974,48 +977,6 @@ export function initWizardChess() {
     // =========================================================================
     // Gothic Stone Board Textures: Polished Obsidian, Weathered Abbey, Mossy Ruin
     // =========================================================================
-    const BOARD_STONE_LOOKS = {
-      obsidian: {
-        id: 'obsidian',
-        name: 'Polished Obsidian',
-        lightColor: 0xdfb743,
-        darkColor: 0x090b10,
-        lightRoughness: 0.16,
-        darkRoughness: 0.08,
-        lightMetalness: 0.82,
-        darkMetalness: 0.24,
-        frameColor: 0xe5ba3c,
-        frameRoughness: 0.20,
-        frameMetalness: 0.92
-      },
-      weathered_abbey: {
-        id: 'weathered_abbey',
-        name: 'Weathered Abbey',
-        lightColor: 0xd6cbbe,
-        darkColor: 0x22252c,
-        lightRoughness: 0.58,
-        darkRoughness: 0.68,
-        lightMetalness: 0.03,
-        darkMetalness: 0.04,
-        frameColor: 0x9e7c3e,
-        frameRoughness: 0.52,
-        frameMetalness: 0.72
-      },
-      mossy_ruin: {
-        id: 'mossy_ruin',
-        name: 'Mossy Ruin',
-        lightColor: 0xadbba6,
-        darkColor: 0x161e18,
-        lightRoughness: 0.78,
-        darkRoughness: 0.84,
-        lightMetalness: 0.02,
-        darkMetalness: 0.02,
-        frameColor: 0x6e7855,
-        frameRoughness: 0.65,
-        frameMetalness: 0.58
-      }
-    };
-
     let currentBoardStoneLook = 'obsidian';
     try {
       const savedLook = localStorage.getItem('wizardChess_boardStone');
@@ -2472,11 +2433,6 @@ export function initWizardChess() {
       return done ? { ok: true } : { ok: false, reason: 'illegal' };
     }
 
-    // PGN tag values are quoted strings: backslash and double quote must be escaped.
-    function pgnEscape(v) {
-      return String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ');
-    }
-
     function getGameFen() {
       if (previewingPly !== null) return null;
       const state = buildCoreState(currentTurn);
@@ -2484,58 +2440,19 @@ export function initWizardChess() {
     }
 
     function chess960StartFen() {
-      if (!currentChess960Layout || !Array.isArray(currentChess960Layout.row)) return null;
-      const CHAR = { king: 'k', queen: 'q', rook: 'r', bishop: 'b', knight: 'n' };
-      const backLower = currentChess960Layout.row.map((t) => CHAR[t] || '?').join('');
-      if (backLower.indexOf('?') !== -1) return null;
-      // Shredder-FEN castling field: the actual rook files (a/h only in some layouts).
-      const rookFiles = [];
-      currentChess960Layout.row.forEach((t, i) => { if (t === 'rook') rookFiles.push('abcdefgh'[i]); });
-      const castlingField = rookFiles.map((c) => c.toUpperCase()).join('') + rookFiles.join('');
-      return backLower + '/pppppppp/8/8/8/8/PPPPPPPP/' + backLower.toUpperCase() + ' w ' + castlingField + ' - 0 1';
+      return buildChess960StartFen(currentChess960Layout);
     }
 
     function getGamePgn() {
-      const result = getGameResult();
-      const lines = [];
-      lines.push('[Event "Wizard Chess 3D"]');
-      lines.push('[Site "simaklaw.github.io/Wizard-chess-3d"]');
-      const d = new Date();
-      const pad2 = (n) => String(n).padStart(2, '0');
-      lines.push('[Date "' + d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + '"]');
-      const aiName = 'AI (' + currentDifficulty + ')';
-      lines.push('[White "' + pgnEscape(playerColor === 'w' ? 'Player' : aiName) + '"]');
-      lines.push('[Black "' + pgnEscape(playerColor === 'b' ? 'Player' : aiName) + '"]');
-      if (currentVariant === 'chess960') {
-        lines.push('[Variant "Chess960"]');
-        const fen = chess960StartFen();
-        if (fen) {
-          lines.push('[SetUp "1"]');
-          lines.push('[FEN "' + pgnEscape(fen) + '"]');
-        }
-      }
-      lines.push('[Result "' + result + '"]');
-
-      const words = [];
-      for (const row of moveHistoryNotation) {
-        if (row.white) words.push(row.moveNumber + '. ' + row.white);
-        if (row.black) words.push(String(row.black));
-      }
-      words.push(result);
-
-      const bodyLines = [];
-      let line = '';
-      for (const w of words) {
-        if (line && (line + ' ' + w).length > 80) {
-          bodyLines.push(line);
-          line = w;
-        } else {
-          line = line ? line + ' ' + w : w;
-        }
-      }
-      if (line) bodyLines.push(line);
-
-      return lines.join('\n') + '\n\n' + (bodyLines.join('\n') || result) + '\n';
+      return buildPgn({
+        result: getGameResult(),
+        date: new Date(),
+        playerColor,
+        difficulty: currentDifficulty,
+        variant: currentVariant,
+        startFen: currentVariant === 'chess960' ? chess960StartFen() : null,
+        rows: moveHistoryNotation
+      });
     }
 
     function restoreSavedGame() {
@@ -2848,66 +2765,6 @@ export function initWizardChess() {
     // =========================================================================
     let currentVariant = 'standard'; // 'standard' | 'chess960'
     let currentChess960Layout = null;
-
-    function generateChess960BackRow(layoutIndex = -1) {
-      if (layoutIndex < 0 || layoutIndex > 959) {
-        layoutIndex = Math.floor(Math.random() * 960);
-      }
-      let id = layoutIndex;
-      const row = new Array(8).fill(null);
-
-      // 1. Dark-square bishop (squares 0, 2, 4, 6)
-      const bDarkSquares = [0, 2, 4, 6];
-      const b1 = id % 4;
-      id = Math.floor(id / 4);
-      row[bDarkSquares[b1]] = 'bishop';
-
-      // 2. Light-square bishop (squares 1, 3, 5, 7)
-      const bLightSquares = [1, 3, 5, 7];
-      const b2 = id % 4;
-      id = Math.floor(id / 4);
-      row[bLightSquares[b2]] = 'bishop';
-
-      // 3. Queen on one of remaining 6 empty squares
-      const qPos = id % 6;
-      id = Math.floor(id / 6);
-      let emptyCount = 0;
-      for (let i = 0; i < 8; i++) {
-        if (!row[i]) {
-          if (emptyCount === qPos) {
-            row[i] = 'queen';
-            break;
-          }
-          emptyCount++;
-        }
-      }
-
-      // 4. Knights on two of remaining 5 empty squares (10 pairs)
-      const knightPairs = [
-        [0, 1], [0, 2], [0, 3], [0, 4],
-        [1, 2], [1, 3], [1, 4],
-        [2, 3], [2, 4],
-        [3, 4]
-      ];
-      const kPair = knightPairs[id];
-      let emptyIndices = [];
-      for (let i = 0; i < 8; i++) {
-        if (!row[i]) emptyIndices.push(i);
-      }
-      row[emptyIndices[kPair[0]]] = 'knight';
-      row[emptyIndices[kPair[1]]] = 'knight';
-
-      // 5. Remaining 3 squares: Rook, King, Rook in that exact order (King is strictly between Rooks)
-      emptyIndices = [];
-      for (let i = 0; i < 8; i++) {
-        if (!row[i]) emptyIndices.push(i);
-      }
-      row[emptyIndices[0]] = 'rook';
-      row[emptyIndices[1]] = 'king';
-      row[emptyIndices[2]] = 'rook';
-
-      return { layoutIndex, row };
-    }
 
     // =========================================================================
     // Chess Clocks & Disciplines (Bullet, Blitz, Rapid, Classical, Untimed)

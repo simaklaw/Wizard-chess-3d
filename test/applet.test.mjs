@@ -317,9 +317,11 @@ test('Gothic Stone Board Textures (Polished Obsidian, Weathered Abbey, Mossy Rui
 
   // 1. Board Stone Textures in Engine
   assert.ok(engineJs.includes('BOARD_STONE_LOOKS'), 'engine must define BOARD_STONE_LOOKS');
-  assert.ok(engineJs.includes("id: 'obsidian'"), 'engine must define obsidian preset');
-  assert.ok(engineJs.includes("id: 'weathered_abbey'"), 'engine must define weathered_abbey preset');
-  assert.ok(engineJs.includes("id: 'mossy_ruin'"), 'engine must define mossy_ruin preset');
+  const looksJs = fs.readFileSync(path.join(ROOT, 'src/boardStoneLooks.js'), 'utf-8');
+  assert.ok(engineJs.includes("from './boardStoneLooks.js'"), 'engine must import the stone presets module');
+  assert.ok(looksJs.includes("id: 'obsidian'"), 'presets must define obsidian');
+  assert.ok(looksJs.includes("id: 'weathered_abbey'"), 'presets must define weathered_abbey');
+  assert.ok(looksJs.includes("id: 'mossy_ruin'"), 'presets must define mossy_ruin');
   assert.ok(engineJs.includes('function applyBoardStoneTexture('), 'engine must define applyBoardStoneTexture');
   assert.ok(engineJs.includes('function createProceduralTileMaps('), 'engine must create procedural stone texture maps');
   assert.ok(engineJs.includes('setBoardStoneTexture: applyBoardStoneTexture'), 'window.wizardChess must expose setBoardStoneTexture');
@@ -496,8 +498,10 @@ test('PGN export: engine builder, headers, result and UI download button', () =>
   assert.ok(engineJs.includes("if (checkmateState.winnerColor === 'w') return '1-0';"), 'checkmate must map to 1-0/0-1');
   assert.ok(engineJs.includes("return '1/2-1/2';"), 'stalemate and draws must map to 1/2-1/2');
   assert.ok(engineJs.includes('function getGamePgn('), 'engine must build a PGN string');
-  assert.ok(engineJs.includes('[Event "Wizard Chess 3D"]'), 'PGN must include the Event header');
-  assert.ok(engineJs.includes('[Variant "Chess960"]'), 'Chess960 games must declare the variant');
+  const pgnJs = fs.readFileSync(path.join(ROOT, 'src/chess/pgn.js'), 'utf-8');
+  assert.ok(pgnJs.includes('[Event "Wizard Chess 3D"]'), 'PGN must include the Event header');
+  assert.ok(pgnJs.includes('[Variant "Chess960"]'), 'Chess960 games must declare the variant');
+  assert.ok(engineJs.includes("from './chess/pgn.js'"), 'engine must use the pure PGN module');
   assert.ok(engineJs.includes('function chess960StartFen('), 'Chess960 PGN must embed the starting FEN');
   assert.ok(engineJs.includes('getGamePgn,'), 'engine API must expose getGamePgn');
   assert.ok(engineBusTs.includes('getGamePgn(): string;'), 'WizardChessApi must type getGamePgn');
