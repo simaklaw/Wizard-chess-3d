@@ -23,16 +23,31 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+}
+
+/* Game chrome is not selectable, but text fields and readable content are. */
+body {
   user-select: none;
+  -webkit-user-select: none;
+}
+input,
+textarea,
+[contenteditable='true'],
+.selectable,
+.history-cell-btn,
+.stat-value {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 html, body, #root {
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, serif;
 }
 
 #canvas-container {
@@ -40,6 +55,7 @@ html, body, #root {
   inset: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   z-index: 1;
 }
 
@@ -336,10 +352,13 @@ body.cinematic-ui-hidden #hud-bottom {
   pointer-events: none;
   opacity: 0;
   transform: translateY(-12px) scale(0.97);
-  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  visibility: hidden;
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.55s;
 }
 
 #checkmate-overlay.visible {
+  visibility: visible;
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
   opacity: 1;
   transform: translateY(0) scale(1);
 }
@@ -394,7 +413,7 @@ body.cinematic-ui-hidden #hud-bottom {
 }
 
 .checkmate-title {
-  font-family: 'Cinzel', 'Georgia', 'Times New Roman', serif;
+  font-family: 'Georgia', 'Times New Roman', serif;
   font-size: 2.35rem;
   font-weight: 800;
   letter-spacing: 0.22em;
@@ -567,12 +586,15 @@ body.cinematic-ui-hidden #hud-bottom {
   display: flex;
   flex-direction: column;
   transform: translateX(105%);
-  transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
+  visibility: hidden; /* closed drawer must not be focusable or announced */
+  transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1), visibility 0s linear 0.32s;
   pointer-events: none;
 }
 
 .side-drawer.open {
   transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.3, 1), visibility 0s;
   pointer-events: auto;
 }
 
@@ -2125,4 +2147,22 @@ html[data-theme='dark-gold'] #loading-overlay {
 .puzzle-actions .history-export-btn {
   flex: 1;
   margin-top: 0;
+}
+
+
+/* Touch targets: at least 44x44 CSS px on coarse pointers (WCAG 2.5.5 / Apple HIG). */
+@media (pointer: coarse) {
+  .zoom-btn,
+  .drawer-close-btn,
+  .hud-btn,
+  .drawer-tab-btn,
+  .history-cell-btn,
+  .history-export-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .drawer-close-btn {
+    width: 44px;
+    height: 44px;
+  }
 }

@@ -24,7 +24,8 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
+          cache: npm
 
       - uses: actions/setup-java@v4
         with:
@@ -32,7 +33,7 @@ jobs:
           java-version: 21
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Install Capacitor (project deps untouched)
         run: npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
