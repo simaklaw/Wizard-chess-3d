@@ -688,20 +688,21 @@ export default function App() {
             <span className="brand-title">{t.brandTitle}</span>
           </div>
           <div className="status-pill" id="status-pill" aria-live="polite" aria-atomic="true">
-            <span className="turn-dot" id="turn-dot"></span>
+            <span className="turn-dot" id="turn-dot" aria-hidden="true"></span>
             <span id="turn-text">{t.turnWhite}</span>
             <span className="mode-badge" id="mode-badge">{t.playingAsWhite}</span>
           </div>
-          <div className="chess-clock-pill" id="chess-clocks" role="timer" aria-label={t.clocksAriaLabel}>
-            <div className="clock-box" id="clock-slot-w" title={t.whiteClockLabel}>
-              <span className="clock-badge white">W</span>
-              <span className="clock-time" id="clock-time-w">10:00</span>
-            </div>
-            <div className="clock-divider">:</div>
-            <div className="clock-box" id="clock-slot-b" title={t.blackClockLabel}>
-              <span className="clock-badge black">B</span>
-              <span className="clock-time" id="clock-time-b">10:00</span>
-            </div>
+        </div>
+
+        <div className="chess-clock-pill" id="chess-clocks" role="timer" aria-label={t.clocksAriaLabel}>
+          <div className="clock-box" id="clock-slot-w" title={t.whiteClockLabel}>
+            <span className="clock-badge white">W</span>
+            <span className="clock-time" id="clock-time-w">10:00</span>
+          </div>
+          <div className="clock-divider">:</div>
+          <div className="clock-box" id="clock-slot-b" title={t.blackClockLabel}>
+            <span className="clock-badge black">B</span>
+            <span className="clock-time" id="clock-time-b">10:00</span>
           </div>
         </div>
 
@@ -773,7 +774,7 @@ export default function App() {
           <div className="preview-banner-content">
             <span className="preview-banner-badge" aria-hidden="true"><Icon name="list" /></span>
             <span className="preview-banner-text">
-              {t.previewingMovePrefix} {Math.floor(previewPly / 2) + 1} • {previewPly % 2 === 0 ? t.whitePiece : t.blackPiece}
+              {t.previewingMovePrefix} {Math.floor(previewPly / 2) + 1}, {previewPly % 2 === 0 ? t.whitePiece : t.blackPiece}
             </span>
             <button
               type="button"
@@ -783,7 +784,6 @@ export default function App() {
               title={t.returnToLiveGame}
             >
               <span>{t.returnToLiveGame}</span>
-              <span className="return-arrow" aria-hidden="true"><Icon name="arrow" /></span>
             </button>
           </div>
         </div>
