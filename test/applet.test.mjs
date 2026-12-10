@@ -531,9 +531,13 @@ test('Dark Gold theme: themeable CSS variables, toggle button, persistence', () 
   const stylesCss = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf-8');
   const appTsx = fs.readFileSync(path.join(ROOT, 'src/App.tsx'), 'utf-8');
   const i18nTs = fs.readFileSync(path.join(ROOT, 'src/i18n.ts'), 'utf-8');
-  assert.ok(stylesCss.includes('--gold-rgb: 212, 175, 55;'), 'base palette must expose gold as an RGB variable');
-  assert.ok(stylesCss.includes('rgba(var(--gold-rgb),'), 'gold accents must use the RGB variable');
-  assert.ok(stylesCss.includes('--panel-rgb'), 'panel backgrounds must be themeable');
+  // The Darkroom redesign moved the palette from RGB triplets to oklch tokens
+  // declared in tokens.css; the second colourway overrides those same tokens.
+  const tokensCss = fs.readFileSync(path.join(ROOT, 'src/tokens.css'), 'utf-8');
+  assert.ok(tokensCss.includes('--color-accent:'), 'base palette must expose the accent as a token');
+  assert.ok(tokensCss.includes('--color-paper:'), 'surfaces must be themeable tokens');
+  assert.ok(/html\[data-theme='dark-gold'\] \{[^}]*--color-accent:/.test(stylesCss), 'dark-gold must override the accent token');
+  assert.ok(/html\[data-theme='dark-gold'\] \{[^}]*--color-paper:/.test(stylesCss), 'dark-gold must override the surface tokens');
   assert.ok(stylesCss.includes("html[data-theme='dark-gold']"), 'dark-gold theme block must exist');
   assert.ok(appTsx.includes('btn-theme-toggle'), 'App must include the theme toggle button');
   assert.ok(appTsx.includes('handleToggleTheme'), 'App must wire the theme toggle handler');
