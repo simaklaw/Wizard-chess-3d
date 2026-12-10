@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
 
+// Hidden-until-script states in the stylesheet are scoped under .js.
+document.documentElement.classList.add('js');
+
 const rootEl = document.getElementById('root');
 if (rootEl) {
   createRoot(rootEl).render(

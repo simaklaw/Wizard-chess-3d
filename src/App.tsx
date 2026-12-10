@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent as ReactChangeEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { Icon } from './icons';
 import { onEngineEvent, type WizardChessApi } from './engineBus.ts';
 import {
   getLanguage,
@@ -665,7 +666,7 @@ export default function App() {
           title={t.skipTour}
           aria-label={t.skipTour}
         >
-          <span className="skip-tour-icon" aria-hidden="true">⏩</span>
+          <span className="skip-tour-icon" aria-hidden="true"><Icon name="skip" /></span>
           <span className="skip-tour-text">{t.skipTour}</span>
         </button>
       )}
@@ -713,7 +714,7 @@ export default function App() {
             title={t.btnUndo}
             aria-label={t.btnUndo}
           >
-            <span className="undo-icon" aria-hidden="true">↩</span>
+            <span className="undo-icon" aria-hidden="true"><Icon name="undo" /></span>
             <span className="undo-text">{t.btnUndo}</span>
           </button>
 
@@ -725,7 +726,7 @@ export default function App() {
             title={t.langToggleTitle}
             aria-label={t.langToggleTitle}
           >
-            <span className="lang-icon" aria-hidden="true">🌐</span>
+            <span className="lang-icon" aria-hidden="true"><Icon name="globe" /></span>
             <span className={`lang-text ${lang === 'ru' ? 'active' : ''}`}>RU</span>
             <span className="lang-sep">|</span>
             <span className={`lang-text ${lang === 'en' ? 'active' : ''}`}>EN</span>
@@ -741,7 +742,7 @@ export default function App() {
             aria-controls="side-drawer"
             title={drawerOpen ? t.closeMobile : t.menuButton}
           >
-            <span className="menu-icon" aria-hidden="true">{drawerOpen ? '✕' : '☰'}</span>
+            <span className="menu-icon" aria-hidden="true">{drawerOpen ? <Icon name="close" /> : <Icon name="menu" />}</span>
             <span className="menu-label">{drawerOpen ? t.closeMobile : t.menuButton}</span>
           </button>
 
@@ -760,7 +761,7 @@ export default function App() {
       {restoredNotice && (
         <div id="restored-game-banner" className="history-preview-banner" role="status">
           <div className="preview-banner-content">
-            <span className="preview-banner-badge" aria-hidden="true">💾</span>
+            <span className="preview-banner-badge" aria-hidden="true"><Icon name="disk" /></span>
             <span className="preview-banner-text">{t.savedGameRestored}</span>
           </div>
         </div>
@@ -770,7 +771,7 @@ export default function App() {
       {previewPly !== null && (
         <div id="history-preview-banner" className="history-preview-banner" role="status">
           <div className="preview-banner-content">
-            <span className="preview-banner-badge" aria-hidden="true">📜</span>
+            <span className="preview-banner-badge" aria-hidden="true"><Icon name="list" /></span>
             <span className="preview-banner-text">
               {t.previewingMovePrefix} {Math.floor(previewPly / 2) + 1} • {previewPly % 2 === 0 ? t.whitePiece : t.blackPiece}
             </span>
@@ -782,7 +783,7 @@ export default function App() {
               title={t.returnToLiveGame}
             >
               <span>{t.returnToLiveGame}</span>
-              <span className="return-arrow" aria-hidden="true">➔</span>
+              <span className="return-arrow" aria-hidden="true"><Icon name="arrow" /></span>
             </button>
           </div>
         </div>
@@ -807,7 +808,7 @@ export default function App() {
       >
         <div className="drawer-header">
           <div className="drawer-title-wrap">
-            <span className="drawer-icon" aria-hidden="true">🏛</span>
+            <span className="drawer-icon" aria-hidden="true"><Icon name="hall" /></span>
             <span className="drawer-title">{t.menuTitle}</span>
           </div>
           <button
@@ -817,7 +818,7 @@ export default function App() {
             onClick={() => setDrawerOpen(false)}
             aria-label={t.closeMobile}
           >
-            ✕
+            <Icon name="close" />
           </button>
           {/* Alias for mobile sheet close */}
           <button
@@ -841,7 +842,7 @@ export default function App() {
             className={`drawer-tab-btn ${drawerTab === 'game' ? 'active' : ''}`}
             onClick={() => setDrawerTab('game')}
           >
-            <span className="drawer-tab-icon" aria-hidden="true">⚔</span>
+            <span className="drawer-tab-icon" aria-hidden="true"><Icon name="pawn" /></span>
             <span className="drawer-tab-text">{t.tabGame}</span>
           </button>
           <button
@@ -854,7 +855,7 @@ export default function App() {
             className={`drawer-tab-btn ${drawerTab === 'board' ? 'active' : ''}`}
             onClick={() => setDrawerTab('board')}
           >
-            <span className="drawer-tab-icon" aria-hidden="true">🏛</span>
+            <span className="drawer-tab-icon" aria-hidden="true"><Icon name="hall" /></span>
             <span className="drawer-tab-text">{t.tabBoard}</span>
           </button>
           <button
@@ -867,7 +868,7 @@ export default function App() {
             className={`drawer-tab-btn ${drawerTab === 'camera' ? 'active' : ''}`}
             onClick={() => setDrawerTab('camera')}
           >
-            <span className="drawer-tab-icon" aria-hidden="true">🎥</span>
+            <span className="drawer-tab-icon" aria-hidden="true"><Icon name="camera" /></span>
             <span className="drawer-tab-text">{t.tabCamera}</span>
           </button>
           <button
@@ -880,7 +881,7 @@ export default function App() {
             className={`drawer-tab-btn ${drawerTab === 'audio' ? 'active' : ''}`}
             onClick={() => setDrawerTab('audio')}
           >
-            <span className="drawer-tab-icon" aria-hidden="true">🔊</span>
+            <span className="drawer-tab-icon" aria-hidden="true"><Icon name="sound" /></span>
             <span className="drawer-tab-text">{t.tabAudio}</span>
           </button>
         </div>
@@ -899,7 +900,7 @@ export default function App() {
             {/* Quick Battle Actions */}
             <div className="drawer-section">
               <div className="drawer-section-header">
-                <span className="drawer-section-icon" aria-hidden="true">⚔</span>
+                <span className="drawer-section-icon" aria-hidden="true"><Icon name="pawn" /></span>
                 <span className="drawer-section-title">{t.gameActions}</span>
               </div>
 
@@ -943,7 +944,7 @@ export default function App() {
                   title={t.cathedralTour}
                   onClick={handleStartTour}
                 >
-                  <span aria-hidden="true">🏛</span> {t.cathedralTour}
+                  <span aria-hidden="true"><Icon name="hall" /></span> {t.cathedralTour}
                 </button>
               </div>
             </div>
@@ -974,7 +975,7 @@ export default function App() {
             {/* Match Settings with Interactive Chip Buttons */}
             <div className="drawer-section">
               <div className="drawer-section-header">
-                <span className="drawer-section-icon" aria-hidden="true">⏱</span>
+                <span className="drawer-section-icon" aria-hidden="true"><Icon name="clock" /></span>
                 <span className="drawer-section-title">{t.matchSettings}</span>
               </div>
 
@@ -1014,14 +1015,14 @@ export default function App() {
 
               {/* Time Control Chips */}
               <div className="menu-setting-group">
-                <div className="menu-setting-label">⏱ {t.timeControl}</div>
+                <div className="menu-setting-label">{t.timeControl}</div>
                 <div className="menu-chips-grid" role="radiogroup" aria-label={t.timeControl} onKeyDown={handleRovingKeys}>
                   {[
-                    { id: 'rapid_10_0', label: '10 min', sub: t.rapid },
+                    { id: 'rapid_10_0', label: `10 ${t.minShort}`, sub: t.rapid },
                     { id: 'rapid_15_10', label: '15 | 10', sub: t.rapid },
-                    { id: 'blitz_5_0', label: '5 min', sub: t.blitz },
-                    { id: 'blitz_3_0', label: '3 min', sub: t.blitz },
-                    { id: 'bullet_1_0', label: '1 min', sub: t.bullet },
+                    { id: 'blitz_5_0', label: `5 ${t.minShort}`, sub: t.blitz },
+                    { id: 'blitz_3_0', label: `3 ${t.minShort}`, sub: t.blitz },
+                    { id: 'bullet_1_0', label: `1 ${t.minShort}`, sub: t.bullet },
                     { id: 'untimed', label: '∞', sub: t.untimed }
                   ].map((tc) => (
                     <button
@@ -1061,7 +1062,7 @@ export default function App() {
 
               {/* AI Difficulty Scale Chips */}
               <div className="menu-setting-group">
-                <div className="menu-setting-label">⚔ {t.difficulty}</div>
+                <div className="menu-setting-label">{t.difficulty}</div>
                 <div className="menu-chips-ladder" role="radiogroup" aria-label={t.difficulty} onKeyDown={handleRovingKeys}>
                   {[
                     { id: 'novice', label: t.diffNovice, rating: '~600' },
@@ -1104,7 +1105,7 @@ export default function App() {
 
               {/* Game Variant Segment Chips */}
               <div className="menu-setting-group">
-                <div className="menu-setting-label">♟ {t.gameVariant}</div>
+                <div className="menu-setting-label">{t.gameVariant}</div>
                 <div className="menu-segments-row" role="radiogroup" aria-label={t.gameVariant} onKeyDown={handleRovingKeys}>
                   <button
                     type="button"
@@ -1113,7 +1114,7 @@ export default function App() {
                     aria-checked={gameVariant === 'standard'}
                     onClick={() => handleSetVariant('standard')}
                   >
-                    <span className="segment-icon" aria-hidden="true">♟</span>
+                    <span className="segment-icon" aria-hidden="true"><Icon name="pawn" /></span>
                     <span>{t.variantStandard}</span>
                   </button>
                   <button
@@ -1123,7 +1124,7 @@ export default function App() {
                     aria-checked={gameVariant === 'chess960'}
                     onClick={() => handleSetVariant('chess960')}
                   >
-                    <span className="segment-icon" aria-hidden="true">🎲</span>
+                    <span className="segment-icon" aria-hidden="true"><Icon name="dice" /></span>
                     <span>{t.variant960}</span>
                   </button>
                 </div>
@@ -1131,7 +1132,7 @@ export default function App() {
 
               {/* Promotion Piece Choice */}
               <div className="menu-setting-group">
-                <div className="menu-setting-label">♛ {t.promotionLabel}</div>
+                <div className="menu-setting-label">{t.promotionLabel}</div>
                 <div className="menu-segments-row" role="radiogroup" aria-label={t.promotionLabel} onKeyDown={handleRovingKeys}>
                   {([
                     { id: 'queen', icon: '♕', label: t.promoQueen },
@@ -1161,7 +1162,7 @@ export default function App() {
             {/* Move History Widget */}
             <div className="drawer-section">
               <div className="drawer-section-header">
-                <span className="drawer-section-icon" aria-hidden="true">📜</span>
+                <span className="drawer-section-icon" aria-hidden="true"><Icon name="list" /></span>
                 <span className="drawer-section-title">{t.moveHistoryTitle}</span>
               </div>
 
@@ -1185,7 +1186,7 @@ export default function App() {
                   >
                     <span>{t.moveHistoryTitle}</span>
                     <span id="history-count-badge" className="history-count-badge">{totalPlies}</span>
-                    <span className="history-chevron" aria-hidden="true">{historyExpanded ? '▼' : '▲'}</span>
+                    <span className="history-chevron" aria-hidden="true">{historyExpanded ? <Icon name="down" /> : <Icon name="up" />}</span>
                   </button>
 
                   <button
@@ -1197,7 +1198,7 @@ export default function App() {
                     title={t.exportPgn}
                     aria-label={t.exportPgn}
                   >
-                    <span aria-hidden="true">📤</span>
+                    <span aria-hidden="true"><Icon name="share" /></span>
                     <span>{t.exportPgn}</span>
                   </button>
 
@@ -1210,7 +1211,7 @@ export default function App() {
                     title={fenCopied ? t.fenCopied : t.copyFen}
                     aria-label={t.copyFen}
                   >
-                    <span aria-hidden="true">🧾</span>
+                    <span aria-hidden="true"><Icon name="doc" /></span>
                     <span>{fenCopied ? t.fenCopied : t.copyFen}</span>
                   </button>
                 </div>
@@ -1348,7 +1349,7 @@ export default function App() {
           >
             <div className="drawer-section">
               <div className="drawer-section-header">
-                <span className="drawer-section-icon" aria-hidden="true">🏛</span>
+                <span className="drawer-section-icon" aria-hidden="true"><Icon name="hall" /></span>
                 <span className="drawer-section-title">{t.boardTextureLabel}</span>
               </div>
 
@@ -1382,7 +1383,7 @@ export default function App() {
                     <span className="stone-chip-name">{t.textureObsidian}</span>
                     <span className="stone-chip-desc">{t.textureObsidianDesc}</span>
                   </div>
-                  {boardStone === 'obsidian' && <span className="stone-active-check" aria-hidden="true">✦</span>}
+                  {boardStone === 'obsidian' && <span className="stone-active-check" aria-hidden="true"><Icon name="check" /></span>}
                 </button>
                 <button
                   type="button"
@@ -1397,7 +1398,7 @@ export default function App() {
                     <span className="stone-chip-name">{t.textureAbbey}</span>
                     <span className="stone-chip-desc">{t.textureAbbeyDesc}</span>
                   </div>
-                  {boardStone === 'weathered_abbey' && <span className="stone-active-check" aria-hidden="true">✦</span>}
+                  {boardStone === 'weathered_abbey' && <span className="stone-active-check" aria-hidden="true"><Icon name="check" /></span>}
                 </button>
                 <button
                   type="button"
@@ -1412,12 +1413,12 @@ export default function App() {
                     <span className="stone-chip-name">{t.textureMossy}</span>
                     <span className="stone-chip-desc">{t.textureMossyDesc}</span>
                   </div>
-                  {boardStone === 'mossy_ruin' && <span className="stone-active-check" aria-hidden="true">✦</span>}
+                  {boardStone === 'mossy_ruin' && <span className="stone-active-check" aria-hidden="true"><Icon name="check" /></span>}
                 </button>
               </div>
 
               <div className="stone-material-hint">
-                <span className="hint-icon" aria-hidden="true">✨</span>
+                <span className="hint-icon" aria-hidden="true"><Icon name="sparkle" /></span>
                 <span>{t.stoneMaterialHint}</span>
               </div>
             </div>
@@ -1435,7 +1436,7 @@ export default function App() {
           >
             <div className="drawer-section">
               <div className="drawer-section-header">
-                <span className="drawer-section-icon" aria-hidden="true">🎥</span>
+                <span className="drawer-section-icon" aria-hidden="true"><Icon name="camera" /></span>
                 <span className="drawer-section-title">{t.cameraViews}</span>
               </div>
 
@@ -1513,7 +1514,7 @@ export default function App() {
               </div>
 
               <div className="camera-subhint-card">
-                <span className="hint-bullet" aria-hidden="true">💡</span>
+                <span className="hint-bullet" aria-hidden="true"><Icon name="bulb" /></span>
                 <span>{t.cameraViewsSub}</span>
               </div>
             </div>
@@ -1531,7 +1532,7 @@ export default function App() {
           >
             <div className="drawer-section">
               <div className="drawer-section-header">
-                <span className="drawer-section-icon" aria-hidden="true">🔊</span>
+                <span className="drawer-section-icon" aria-hidden="true"><Icon name="sound" /></span>
                 <span className="drawer-section-title">{t.soundDisplay}</span>
               </div>
 
@@ -1561,7 +1562,7 @@ export default function App() {
                   aria-label={t.themeToggleTitle}
                   onClick={handleToggleTheme}
                 >
-                  🎨 {theme === 'dark-gold' ? t.themeDarkGold : t.themeSanctum}
+                  <Icon name="palette" /> {theme === 'dark-gold' ? t.themeDarkGold : t.themeSanctum}
                 </button>
 
                 <button
@@ -1571,7 +1572,7 @@ export default function App() {
                   title={t.langToggleTitle}
                   onClick={handleToggleLanguage}
                 >
-                  🌐 {lang === 'ru' ? 'English (EN)' : 'Русский (RU)'}
+                  <Icon name="globe" /> {lang === 'ru' ? 'English (EN)' : 'Русский (RU)'}
                 </button>
               </div>
 
@@ -1594,12 +1595,12 @@ export default function App() {
               <div className="drawer-divider" aria-hidden="true"></div>
 
               <div className="drawer-hint-card" id="controls-hint">
-                <div className="hint-header">ℹ️ {t.controlsGuideTitle}</div>
+                <div className="hint-header"><Icon name="info" /> {t.controlsGuideTitle}</div>
                 <div className="hint-content">{t.controlsHint}</div>
               </div>
 
               <div className="drawer-hint-card mobile-touch-hint" id="mobile-touch-hint">
-                <div className="hint-header">📱 {t.controlsMobile}</div>
+                <div className="hint-header"><Icon name="phone" /> {t.controlsMobile}</div>
                 <div className="hint-content">{t.mobileTouchHint}</div>
               </div>
 
@@ -1643,7 +1644,7 @@ export default function App() {
         hidden={evalScore === null || isTourActive}
       >
         <div className="eval-bar-black-bg" aria-hidden="true"></div>
-        <div className="eval-bar-white" aria-hidden="true" style={{ height: whiteEvalPct + '%' }}></div>
+        <div className="eval-bar-white" aria-hidden="true" style={{ transform: `scaleY(${whiteEvalPct / 100})` }}></div>
         <span className="eval-bar-value" aria-hidden="true">
           {evalScore === null ? '' : (evalScore / 100).toFixed(1)}
         </span>
