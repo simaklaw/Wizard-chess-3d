@@ -200,6 +200,13 @@ export interface Translations {
   loadCathedralOk: string;
   loadCathedralFail: string;
   loadPiece: string;
+  pieceNamePawn: string;
+  pieceNameRook: string;
+  pieceNameKnight: string;
+  pieceNameBishop: string;
+  pieceNameQueen: string;
+  pieceNameKing: string;
+  minShort: string;
 }
 
 export const translations: Record<Language, Translations> = {
@@ -246,14 +253,14 @@ export const translations: Record<Language, Translations> = {
     hideUI: 'Hide UI [H]',
     showUI: 'Show UI',
     controlsMobile: 'Controls',
-    closeMobile: 'Close ✕',
+    closeMobile: 'Close',
     gameActions: 'Game Actions',
     mobileTouchHint: 'Touch: Tap Piece to Move • 1-Finger Drag: Orbit • 2-Finger Drag: Pan • Pinch: Zoom',
     controlsHint: 'Controls: Click Piece to Move • Left-Drag: Orbit • Right-Drag: Pan • Scroll: Zoom • WASD + R/F: Fly Cam • H: Hide UI',
     capturedPrefix: 'Captured',
     capturedWhite: 'White',
     capturedBlack: 'Black',
-    checkmateBannerOrnament: '✦   Sanctum Judgment   ✦',
+    checkmateBannerOrnament: 'Sanctum judgment',
     checkmateTitle: 'Checkmate',
     checkmateWhiteTriumphs: 'White Triumphs • The Black King Has Fallen',
     checkmateBlackTriumphs: 'Black Triumphs • The White King Has Fallen',
@@ -311,7 +318,7 @@ export const translations: Record<Language, Translations> = {
     whitePiece: 'White',
     blackPiece: 'Black',
 
-    skipTour: 'Skip Tour ✕',
+    skipTour: 'Skip tour',
     cathedralTour: 'Cathedral Tour',
 
     tabGame: 'Game',
@@ -390,7 +397,14 @@ export const translations: Record<Language, Translations> = {
     scriptStatusLoaded: 'Loaded {total} half-moves. Step {i}/{total} ready (Use [ and ] to step, Arrow keys to rotate cam).',
     loadCathedralOk: 'Cathedral Architecture Loaded...',
     loadCathedralFail: 'Cathedral failed to load - continuing without it',
-    loadPiece: 'Summoned {name} Statue...'
+    loadPiece: 'Summoning the {name}...',
+    pieceNamePawn: 'pawn',
+    pieceNameRook: 'rook',
+    pieceNameKnight: 'knight',
+    pieceNameBishop: 'bishop',
+    pieceNameQueen: 'queen',
+    pieceNameKing: 'king',
+    minShort: 'min'
   },
   ru: {
     brandTitle: 'Wizard Chess',
@@ -435,14 +449,14 @@ export const translations: Record<Language, Translations> = {
     hideUI: 'Скрыть интерфейс [H]',
     showUI: 'Показать интерфейс',
     controlsMobile: 'Управление',
-    closeMobile: 'Закрыть ✕',
+    closeMobile: 'Закрыть',
     gameActions: 'Действия',
     mobileTouchHint: 'Сенсор: Нажмите на фигуру для хода • 1 палец: вращение • 2 пальца: панорама • Кнопки +/-: зум',
     controlsHint: 'Управление: Клик по фигуре для хода • ЛКМ: вращение • ПКМ: панорама • +/-: зум • WASD + R/F: свободная камера • H: скрыть интерфейс',
     capturedPrefix: 'Взятые фигуры',
     capturedWhite: 'Белые',
     capturedBlack: 'Чёрные',
-    checkmateBannerOrnament: '✦   Суд святилища   ✦',
+    checkmateBannerOrnament: 'Суд святилища',
     checkmateTitle: 'Мат',
     checkmateWhiteTriumphs: 'Триумф белых • Чёрный король пал',
     checkmateBlackTriumphs: 'Триумф чёрных • Белый король пал',
@@ -451,9 +465,9 @@ export const translations: Record<Language, Translations> = {
     langToggleTitle: 'Переключить на английский',
 
     timeControl: 'Контроль времени',
-    bullet: 'Пуля (Bullet)',
-    blitz: 'Блиц (Blitz)',
-    rapid: 'Рапид (Rapid)',
+    bullet: 'Пуля',
+    blitz: 'Блиц',
+    rapid: 'Рапид',
     classical: 'Классические шахматы',
     untimed: 'Без времени',
     timeOutWhiteWins: 'Время вышло — Победа белых',
@@ -500,7 +514,7 @@ export const translations: Record<Language, Translations> = {
     whitePiece: 'Белые',
     blackPiece: 'Чёрные',
 
-    skipTour: 'Пропустить [Esc] ✕',
+    skipTour: 'Пропустить [Esc]',
     cathedralTour: 'Осмотр зала',
 
     tabGame: 'Партия',
@@ -579,7 +593,14 @@ export const translations: Record<Language, Translations> = {
     scriptStatusLoaded: 'Загружено полуходов: {total}. Шаг {i}/{total} ([ и ] — шаги, стрелки — камера).',
     loadCathedralOk: 'Собор загружен...',
     loadCathedralFail: 'Собор не загрузился — играем без него',
-    loadPiece: 'Призываем статую: {name}...'
+    loadPiece: 'Призываем фигуру: {name}...',
+    pieceNamePawn: 'пешка',
+    pieceNameRook: 'ладья',
+    pieceNameKnight: 'конь',
+    pieceNameBishop: 'слон',
+    pieceNameQueen: 'ферзь',
+    pieceNameKing: 'король',
+    minShort: 'мин'
   }
 };
 

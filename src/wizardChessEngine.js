@@ -186,6 +186,16 @@ export function initWizardChess() {
     }
 
     const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.22, 65);
+    // Portrait screens: a fixed vertical FOV crops the board to a few huge
+    // pieces. Keep a minimum horizontal FOV by widening the vertical one.
+    const fitCameraFov = () => {
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const minHorizontal = (54 * Math.PI) / 180;
+      const needed = (2 * Math.atan(Math.tan(minHorizontal / 2) / aspect) * 180) / Math.PI;
+      camera.fov = aspect >= 1 ? 40 : Math.min(72, Math.max(40, needed));
+    };
+    fitCameraFov();
+    camera.updateProjectionMatrix();
     camera.position.set(0, 2.22, 2.72);
 
     const orbitControls = new OrbitControls(camera, renderer.domElement);
@@ -1506,7 +1516,7 @@ export function initWizardChess() {
         const parse = parsedCount / MODEL_NAMES.length;
         const pct = Math.min(100, Math.round((dl * 0.7 + parse * 0.3) * 100));
         if (loaderBar) {
-          loaderBar.style.width = `${pct}%`;
+          loaderBar.style.transform = `scaleX(${Math.max(0.02, pct / 100)})`;
           const bar = loaderBar.parentElement;
           if (bar) bar.setAttribute('aria-valuenow', String(pct));
         }
@@ -1793,7 +1803,7 @@ export function initWizardChess() {
               };
               pieceTemplates[`${type}_w`] = tpl;
               pieceTemplates[`${type}_b`] = tpl;
-              bumpProgress(fmt(getTranslations().loadPiece, { name: type.toUpperCase() }));
+              bumpProgress(fmt(getTranslations().loadPiece, { name: getTranslations()['pieceName' + type[0].toUpperCase() + type.slice(1)] || type }));
               resolve();
             },
             (err) => {
@@ -7164,6 +7174,7 @@ export function initWizardChess() {
 
     const onWindowResize = () => {
       camera.aspect = window.innerWidth / window.innerHeight;
+      fitCameraFov();
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     };
