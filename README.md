@@ -40,7 +40,7 @@ npm run dev      # http://localhost:3000
 | `npm run preview` | Предпросмотр сборки |
 | `npm run lint` | Проверка типов (tsc --noEmit) |
 | `npm test` | Тесты (`node --test test/*.test.mjs`) |
-| `npm run benchmark:ai` | Тактический замер ИИ (ход, оценка, глубина, узлы, время; без Elo) |
+| `npm run benchmark:ai` | Тактический замер ИИ (6 контрольных позиций; ход, оценка, глубина, узлы, время; без Elo) |
 | `npm run e2e` | Playwright smoke-тест (нужен Chromium: `npx playwright install chromium`) |
 
 Тестовый API `window.wizardChess` доступен только в dev-режиме, под автоматизацией (`navigator.webdriver`) или при сборке с `VITE_EXPOSE_TEST_API=1`. Ручной чек-лист проверки: [docs/TESTING.md](docs/TESTING.md).
