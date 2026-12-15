@@ -1,3 +1,5 @@
+import { generateChess960BackRow } from './chess960.js';
+
 /**
  * Pure chess rules engine for Wizard Chess 3D.
  *
@@ -35,8 +37,6 @@ export function squareName(r, c) {
 // ---------------------------------------------------------------------------
 // Position construction
 // ---------------------------------------------------------------------------
-
-import { generateChess960BackRow } from './chess960.js';
 
 const CHESS960_PIECE_CODES = Object.freeze({
   king: 'k',
