@@ -169,6 +169,14 @@ test('quiescence honors the fifty-move draw after a quiet check evasion', () => 
   assert.ok(result.score === 0, 'the fifty-move threshold must score as a draw');
 });
 
+test('quiescence gives checkmate precedence over the fifty-move draw', () => {
+  const mate = fenToState('k7/1Q6/2K5/8/8/8/8/8 b - - 100 1');
+  assert.equal(rulesIsKingInCheck(mate, 'b'), true);
+  assert.equal(legalMoves(mate).length, 0);
+  const result = searchQuiescence(mate);
+  assert.equal(result.score, -MATE_SCORE);
+});
+
 test('quiescence recognizes checkmate instead of evaluating a checked king', () => {
   // Black king a8 is boxed in by its own corner and checked by Qb7, protected
   // by Kc6. There are no legal evasions.
