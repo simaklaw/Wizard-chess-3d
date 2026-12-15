@@ -166,15 +166,28 @@ test('chess960: queenside castling once the c1 rook is gone', () => {
   assert.deepEqual(after.board[7][3], { type: 'r', color: 'w' });
 });
 
-test('chess960: generated layouts are valid', () => {
-  for (const id of [0, 1, 518, 959]) {
+test('chess960: all 960 rules-core layouts are unique and valid', () => {
+  const seen = new Set();
+  for (let id = 0; id < 960; id++) {
     const layout = generateChess960Layout(id);
-    const bishops = layout.map((t, i) => ({ t, i })).filter((x) => x.t === 'b');
-    assert.notEqual((bishops[0].i + bishops[1].i) % 2, 0, 'bishops must be on opposite colors');
-    const kIdx = layout.indexOf('k');
-    const rooks = layout.map((t, i) => ({ t, i })).filter((x) => x.t === 'r').map((x) => x.i);
-    assert.ok(kIdx > Math.min(...rooks) && kIdx < Math.max(...rooks), 'king must sit between rooks');
+    assert.equal(layout.length, 8, `layout ${id}: back rank must have eight squares`);
+    const count = (piece) => layout.filter((entry) => entry === piece).length;
+    assert.deepEqual(
+      [count('k'), count('q'), count('r'), count('b'), count('n')],
+      [1, 1, 2, 2, 2],
+      `layout ${id}: incorrect piece counts`,
+    );
+    const bishops = layout.map((piece, file) => (piece === 'b' ? file : -1)).filter((file) => file >= 0);
+    assert.notEqual(bishops[0] % 2, bishops[1] % 2, `layout ${id}: bishops must be on opposite colors`);
+    const king = layout.indexOf('k');
+    const rooks = layout.map((piece, file) => (piece === 'r' ? file : -1)).filter((file) => file >= 0);
+    assert.ok(rooks[0] < king && king < rooks[1], `layout ${id}: king must sit between rooks`);
+    seen.add(layout.join(','));
   }
+  assert.equal(seen.size, 960, 'all 960 indices must produce distinct layouts');
+  assert.throws(() => generateChess960Layout(-1), RangeError);
+  assert.throws(() => generateChess960Layout(960), RangeError);
+  assert.throws(() => generateChess960Layout(1.5), RangeError);
 });
 
 // ---------------------------------------------------------------------------

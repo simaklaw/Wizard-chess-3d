@@ -1,3 +1,5 @@
+import { generateChess960BackRow } from './chess960.js';
+
 /**
  * Pure chess rules engine for Wizard Chess 3D.
  *
@@ -36,32 +38,24 @@ export function squareName(r, c) {
 // Position construction
 // ---------------------------------------------------------------------------
 
+const CHESS960_PIECE_CODES = Object.freeze({
+  king: 'k',
+  queen: 'q',
+  rook: 'r',
+  bishop: 'b',
+  knight: 'n',
+});
+
 /**
  * Deterministic Chess960 back row for a given position id (0-959).
- * Bishops on opposite colors, queen anywhere, two knights, king between rooks.
+ * Delegates to the canonical 960-layout enumerator so every valid id maps
+ * to exactly one distinct legal layout.
  */
 export function generateChess960Layout(id = 518) {
-  let seed = (id * 2654435761) >>> 0;
-  const rand = () => {
-    seed = (seed + 0x6d2b79f5) >>> 0;
-    let t = seed;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const row = Array(8).fill(null);
-  const empty = () => [0, 1, 2, 3, 4, 5, 6, 7].filter((c) => row[c] === null);
-  const pick = (list) => list[Math.floor(rand() * list.length)];
-  row[pick([0, 2, 4, 6])] = 'b'; // dark squares (a1 is dark)
-  row[pick([1, 3, 5, 7])] = 'b'; // light squares
-  row[pick(empty())] = 'q';
-  row[pick(empty())] = 'n';
-  row[pick(empty())] = 'n';
-  const rest = empty();
-  row[rest[0]] = 'r';
-  row[rest[1]] = 'k';
-  row[rest[2]] = 'r';
-  return row;
+  if (!Number.isInteger(id) || id < 0 || id > 959) {
+    throw new RangeError('Chess960 layout index must be an integer from 0 to 959');
+  }
+  return generateChess960BackRow(id).row.map((piece) => CHESS960_PIECE_CODES[piece]);
 }
 
 /**
