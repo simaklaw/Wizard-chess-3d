@@ -166,7 +166,7 @@ test('quiescence honors the fifty-move draw after a quiet check evasion', () => 
   const checked = fenToState('k7/8/8/8/8/2b5/8/R3K3 w - - 99 1');
   assert.equal(rulesIsKingInCheck(checked, 'w'), true);
   const result = searchQuiescence(checked);
-  assert.equal(result.score, 0, 'the fifty-move threshold must score as a draw');
+  assert.ok(result.score === 0, 'the fifty-move threshold must score as a draw');
 });
 
 test('quiescence recognizes checkmate instead of evaluating a checked king', () => {
