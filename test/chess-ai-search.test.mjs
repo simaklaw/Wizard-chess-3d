@@ -159,6 +159,16 @@ test('quiescence searches quiet evasions when a tactical capture gives check', (
   assert.ok(Number.isFinite(result.score), 'quiescence must return a finite evaluation');
 });
 
+test('quiescence honors the fifty-move draw after a quiet check evasion', () => {
+  // A quiet legal evasion from halfmove 99 reaches the draw threshold.
+  // The checked position has quiet evasions, so this path is handled inside
+  // quiescence rather than returning through negamax.
+  const checked = fenToState('k7/8/8/8/8/2b5/8/R3K3 w - - 99 1');
+  assert.equal(rulesIsKingInCheck(checked, 'w'), true);
+  const result = searchQuiescence(checked);
+  assert.ok(result.score === 0, 'the fifty-move threshold must score as a draw');
+});
+
 test('quiescence recognizes checkmate instead of evaluating a checked king', () => {
   // Black king a8 is boxed in by its own corner and checked by Qb7, protected
   // by Kc6. There are no legal evasions.
