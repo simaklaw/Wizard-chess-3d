@@ -145,3 +145,26 @@ test('a winning side avoids repeating a position already seen in the game', () =
     'must pick a different move than the one leading to the repeated position'
   );
 });
+
+
+test('quiescence searches quiet evasions when a tactical capture gives check', () => {
+  // Black's bishop has just captured on c3 and checks the white king on e1.
+  // White has quiet king/rook evasions; quiescence must not stand pat or
+  // restrict the response list to captures.
+  const checked = fenToState('k7/8/8/8/8/2b5/8/R3K3 w - - 0 1');
+  assert.equal(rulesIsKingInCheck(checked, 'w'), true);
+  const { move } = searchBestMove(checked, { depth: 1, jitter: 0 });
+  assert.ok(move, 'a legal check evasion must be returned');
+  assert.equal(rulesIsKingInCheck(rulesMakeMove(checked, move), 'w'), false);
+});
+
+test('quiescence recognizes checkmate instead of evaluating a checked king', () => {
+  // Black king a8 is boxed in by its own corner and checked by Qb7, protected
+  // by Kc6. There are no legal evasions.
+  const mate = fenToState('k7/1Q6/2K5/8/8/8/8/8 b - - 0 1');
+  assert.equal(rulesIsKingInCheck(mate, 'b'), true);
+  assert.equal(legalMoves(mate).length, 0);
+  const result = searchBestMove(mate, { depth: 1, jitter: 0 });
+  assert.equal(result.move, null);
+  assert.ok(result.score <= -MATE_SCORE);
+});
