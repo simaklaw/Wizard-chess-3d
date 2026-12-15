@@ -169,20 +169,61 @@ function checkAbort() {
   return aborted;
 }
 
-function quiescence(state, alpha, beta, qdepth) {
-  nodeCount++;
-  const standPat = evaluate(state);
-  if (qdepth >= MAX_QUIESCENCE_DEPTH || checkAbort()) return standPat;
-  if (standPat >= beta) return standPat;
-  if (standPat > alpha) alpha = standPat;
+const MAX_QUIESCENCE_CHECK_EXTENSIONS = 4;
 
-  const tactical = legalMoves(state).filter((m) => m.capture || m.isEnPassant || m.promotion);
-  for (const m of orderMoves(state, tactical)) {
-    const score = -quiescence(makeMove(state, m), -beta, -alpha, qdepth + 1);
+function quiescence(state, alpha, beta, qdepth, checkExtensions = 0) {
+  nodeCount++;
+  if (checkAbort()) return 0;
+
+  const inCheck = isKingInCheck(state, state.turn);
+  const standPat = evaluate(state);
+
+  // A checked side cannot "stand pat": it must make a legal evasion. Captures
+  // that give check can reach this function directly from quiescence, so the
+  // normal negamax horizon extension is not enough on its own.
+  if (!inCheck) {
+    if (qdepth >= MAX_QUIESCENCE_DEPTH) return standPat;
+    if (standPat >= beta) return standPat;
+    if (standPat > alpha) alpha = standPat;
+  } else if (checkExtensions >= MAX_QUIESCENCE_CHECK_EXTENSIONS) {
+    // Bound checking sequences (including perpetual checks) while still
+    // avoiding a false mate score or a stand-pat beta cutoff.
+    return standPat;
+  }
+
+  const legal = legalMoves(state);
+  if (inCheck && legal.length === 0) return -MATE_SCORE + qdepth;
+
+  const candidates = inCheck
+    ? legal
+    : legal.filter((m) => m.capture || m.isEnPassant || m.promotion);
+
+  for (const m of orderMoves(state, candidates)) {
+    const next = makeMove(state, m);
+    const nextInCheck = isKingInCheck(next, next.turn);
+    const score = -quiescence(
+      next,
+      -beta,
+      -alpha,
+      qdepth + 1,
+      nextInCheck ? (inCheck ? checkExtensions + 1 : 1) : 0
+    );
     if (score >= beta) return score;
     if (score > alpha) alpha = score;
   }
   return alpha;
+}
+
+/**
+ * Runs a bounded tactical search from a supplied position. Exported so the
+ * quiescence behavior can be regression-tested independently of root search.
+ */
+export function searchQuiescence(state) {
+  nodeCount = 0;
+  aborted = false;
+  abortable = false;
+  const score = quiescence(state, -Infinity, Infinity, 0);
+  return { score, nodes: nodeCount };
 }
 
 function negamax(state, depth, alpha, beta, ply) {

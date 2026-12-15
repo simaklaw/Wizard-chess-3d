@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { fenToState } from '../src/chess/rules.js';
 import {
   searchBestMove,
+  searchQuiescence,
   orderMoves,
   moveOrderScore,
   MATE_SCORE,
@@ -144,4 +145,27 @@ test('a winning side avoids repeating a position already seen in the game', () =
     { f: first.move.from, t: first.move.to },
     'must pick a different move than the one leading to the repeated position'
   );
+});
+
+
+test('quiescence searches quiet evasions when a tactical capture gives check', () => {
+  // Black's bishop has just captured on c3 and checks the white king on e1.
+  // White has quiet king/rook evasions; quiescence must not stand pat or
+  // restrict the response list to captures.
+  const checked = fenToState('k7/8/8/8/8/2b5/8/R3K3 w - - 0 1');
+  assert.equal(rulesIsKingInCheck(checked, 'w'), true);
+  const result = searchQuiescence(checked);
+  assert.ok(result.nodes > 1, 'quiescence must search at least one evasion');
+  assert.ok(Number.isFinite(result.score), 'quiescence must return a finite evaluation');
+});
+
+test('quiescence recognizes checkmate instead of evaluating a checked king', () => {
+  // Black king a8 is boxed in by its own corner and checked by Qb7, protected
+  // by Kc6. There are no legal evasions.
+  const mate = fenToState('k7/1Q6/2K5/8/8/8/8/8 b - - 0 1');
+  assert.equal(rulesIsKingInCheck(mate, 'b'), true);
+  assert.equal(legalMoves(mate).length, 0);
+  const result = searchQuiescence(mate);
+  assert.equal(result.score, -MATE_SCORE);
+  assert.equal(result.nodes, 1);
 });
