@@ -169,16 +169,45 @@ function checkAbort() {
   return aborted;
 }
 
-function quiescence(state, alpha, beta, qdepth) {
-  nodeCount++;
-  const standPat = evaluate(state);
-  if (qdepth >= MAX_QUIESCENCE_DEPTH || checkAbort()) return standPat;
-  if (standPat >= beta) return standPat;
-  if (standPat > alpha) alpha = standPat;
+const MAX_QUIESCENCE_CHECK_EXTENSIONS = 4;
 
-  const tactical = legalMoves(state).filter((m) => m.capture || m.isEnPassant || m.promotion);
-  for (const m of orderMoves(state, tactical)) {
-    const score = -quiescence(makeMove(state, m), -beta, -alpha, qdepth + 1);
+function quiescence(state, alpha, beta, qdepth, checkExtensions = 0) {
+  nodeCount++;
+  if (checkAbort()) return 0;
+
+  const inCheck = isKingInCheck(state, state.turn);
+  const standPat = evaluate(state);
+
+  // A checked side cannot "stand pat": it must make a legal evasion. Captures
+  // that give check can reach this function directly from quiescence, so the
+  // normal negamax horizon extension is not enough on its own.
+  if (!inCheck) {
+    if (qdepth >= MAX_QUIESCENCE_DEPTH) return standPat;
+    if (standPat >= beta) return standPat;
+    if (standPat > alpha) alpha = standPat;
+  } else if (checkExtensions >= MAX_QUIESCENCE_CHECK_EXTENSIONS) {
+    // Bound checking sequences (including perpetual checks) while still
+    // avoiding a false mate score or a stand-pat beta cutoff.
+    return standPat;
+  }
+
+  const legal = legalMoves(state);
+  if (inCheck && legal.length === 0) return -MATE_SCORE + qdepth;
+
+  const candidates = inCheck
+    ? legal
+    : legal.filter((m) => m.capture || m.isEnPassant || m.promotion);
+
+  for (const m of orderMoves(state, candidates)) {
+    const next = makeMove(state, m);
+    const nextInCheck = isKingInCheck(next, next.turn);
+    const score = -quiescence(
+      next,
+      -beta,
+      -alpha,
+      qdepth + 1,
+      nextInCheck ? (inCheck ? checkExtensions + 1 : 1) : 0
+    );
     if (score >= beta) return score;
     if (score > alpha) alpha = score;
   }
@@ -292,3 +321,26 @@ export function searchBestMove(state, options = {}) {
 
   return { move: result.move, score: result.score, nodes: nodeCount, depth: result.depth };
 }
+
+
+test('quiescence searches quiet evasions when a tactical capture gives check', () => {
+  // Black's bishop has just captured on c3 and checks the white king on e1.
+  // White has quiet king/rook evasions; quiescence must not stand pat or
+  // restrict the response list to captures.
+  const checked = fenToState('k7/8/8/8/8/2b5/8/R3K3 w - - 0 1');
+  assert.equal(rulesIsKingInCheck(checked, 'w'), true);
+  const { move } = searchBestMove(checked, { depth: 1, jitter: 0 });
+  assert.ok(move, 'a legal check evasion must be returned');
+  assert.equal(rulesIsKingInCheck(rulesMakeMove(checked, move), 'w'), false);
+});
+
+test('quiescence recognizes checkmate instead of evaluating a checked king', () => {
+  // Black king a8 is boxed in by its own corner and checked by Qb7, protected
+  // by Kc6. There are no legal evasions.
+  const mate = fenToState('k7/1Q6/2K5/8/8/8/8/8 b - - 0 1');
+  assert.equal(rulesIsKingInCheck(mate, 'b'), true);
+  assert.equal(legalMoves(mate).length, 0);
+  const result = searchBestMove(mate, { depth: 1, jitter: 0 });
+  assert.equal(result.move, null);
+  assert.ok(result.score <= -MATE_SCORE);
+});
