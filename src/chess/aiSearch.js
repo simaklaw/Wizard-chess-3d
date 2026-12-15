@@ -174,6 +174,9 @@ const MAX_QUIESCENCE_CHECK_EXTENSIONS = 4;
 function quiescence(state, alpha, beta, qdepth, checkExtensions = 0) {
   nodeCount++;
   if (checkAbort()) return 0;
+  // Quiet check evasions can reach the fifty-move threshold inside
+  // quiescence; negamax's draw check does not run again on this path.
+  if (state.halfmove >= 100) return 0;
 
   const inCheck = isKingInCheck(state, state.turn);
   const standPat = evaluate(state);
