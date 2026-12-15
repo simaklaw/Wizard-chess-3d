@@ -233,8 +233,14 @@ export function searchQuiescence(state) {
 function negamax(state, depth, alpha, beta, ply) {
   nodeCount++;
   if (checkAbort()) return 0;
-  // Draw by the fifty-move rule or by repeating a position already on the board.
-  if (state.halfmove >= 100) return 0;
+  // A claimable fifty-move draw is available when the side to move is not
+  // checkmated. Checkmate takes precedence if the threshold was reached by
+  // the mating move, so inspect legal evasions before returning a draw in check.
+  if (state.halfmove >= 100) {
+    if (!isKingInCheck(state, state.turn)) return 0;
+    const evasions = legalMoves(state);
+    return evasions.length === 0 ? -MATE_SCORE + ply : 0;
+  }
   let pushedKey = false;
   if (repetitionSet && ply <= REPETITION_CHECK_PLY) {
     const key = positionKey(state);

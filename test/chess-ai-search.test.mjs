@@ -98,6 +98,17 @@ for (const depth of [2, 3]) {
   });
 }
 
+test('negamax gives checkmate precedence over the fifty-move draw', () => {
+  // Ra8# is the 100th halfmove; the search must report mate, not a draw.
+  const s = fenToState('6k1/5ppp/8/8/8/8/8/R3K3 w - - 99 1');
+  const { move, score } = searchBestMove(s, { depth: 1, jitter: 0 });
+  assert.ok(move, 'a move must be returned');
+  const next = rulesMakeMove(s, move);
+  assert.equal(rulesIsKingInCheck(next, next.turn), true);
+  assert.equal(rulesLegalMoves(next).length, 0);
+  assert.ok(score > 90000, `checkmate must beat a fifty-move draw, got ${score}`);
+});
+
 test('AI depth 1 finds its own mate-in-1 (check extension at the horizon)', () => {
   // White to move: Ra8# is mate.
   const s = fenToState('6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1');
