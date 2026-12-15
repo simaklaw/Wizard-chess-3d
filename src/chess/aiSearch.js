@@ -174,11 +174,11 @@ const MAX_QUIESCENCE_CHECK_EXTENSIONS = 4;
 function quiescence(state, alpha, beta, qdepth, checkExtensions = 0) {
   nodeCount++;
   if (checkAbort()) return 0;
-  // Quiet check evasions can reach the fifty-move threshold inside
-  // quiescence; negamax's draw check does not run again on this path.
-  if (state.halfmove >= 100) return 0;
-
   const inCheck = isKingInCheck(state, state.turn);
+  // Quiet check evasions can reach the fifty-move threshold inside
+  // quiescence; negamax's draw check does not run again on this path. A
+  // checkmated position still takes precedence over a claimable draw.
+  if (state.halfmove >= 100 && !inCheck) return 0;
   const standPat = evaluate(state);
 
   // A checked side cannot "stand pat": it must make a legal evasion. Captures
@@ -196,6 +196,7 @@ function quiescence(state, alpha, beta, qdepth, checkExtensions = 0) {
 
   const legal = legalMoves(state);
   if (inCheck && legal.length === 0) return -MATE_SCORE + qdepth;
+  if (state.halfmove >= 100) return 0;
 
   const candidates = inCheck
     ? legal
