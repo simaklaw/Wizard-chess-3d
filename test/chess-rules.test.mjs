@@ -185,6 +185,9 @@ test('chess960: all 960 rules-core layouts are unique and valid', () => {
     seen.add(layout.join(','));
   }
   assert.equal(seen.size, 960, 'all 960 indices must produce distinct layouts');
+  assert.throws(() => generateChess960Layout(-1), RangeError);
+  assert.throws(() => generateChess960Layout(960), RangeError);
+  assert.throws(() => generateChess960Layout(1.5), RangeError);
 });
 
 // ---------------------------------------------------------------------------
