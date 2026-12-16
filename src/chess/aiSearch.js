@@ -242,7 +242,7 @@ function negamax(state, depth, alpha, beta, ply) {
     return evasions.length === 0 ? -MATE_SCORE + ply : 0;
   }
   let pushedKey = null;
-  if (repetitionCounts.size && ply <= REPETITION_CHECK_PLY) {
+  if (ply <= REPETITION_CHECK_PLY) {
     const key = positionKey(state);
     const historicalCount = repetitionCounts.get(key) || 0;
     const searchPathCount = pathCounts.get(key) || 0;
