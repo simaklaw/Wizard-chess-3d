@@ -155,6 +155,24 @@ export function parseNotationToMoves(notationText, options = {}) {
       break;
     }
 
+    const nextState = makeMove(state, matched);
+    // A supplied SAN check/mate suffix is a claim about the resulting position.
+    // Validate it before recording the move so an invalid token is not retained.
+    const checkSuffixes = rawTok.match(/[+#]/g) || [];
+    if (checkSuffixes.length > 1) {
+      console.warn('Invalid repeated check suffix:', rawTok);
+      break;
+    }
+    if (checkSuffixes.length === 1) {
+      const givesCheck = isKingInCheck(nextState, nextState.turn);
+      const isMate = givesCheck && legalMoves(nextState).length === 0;
+      const suffix = checkSuffixes[0];
+      if ((suffix === '+' && (!givesCheck || isMate)) || (suffix === '#' && !isMate)) {
+        console.warn('Incorrect SAN check/mate suffix:', rawTok);
+        break;
+      }
+    }
+
     const movingPiece = state.board[matched.from.r][matched.from.c];
     parsedMoves.push({
       index: parsedMoves.length,
@@ -171,23 +189,6 @@ export function parseNotationToMoves(notationText, options = {}) {
       promotion: matched.promotion ? PROMO_TO_ENGINE[matched.promotion] : 'queen'
     });
 
-    const nextState = makeMove(state, matched);
-    // A supplied SAN check/mate suffix is a claim about the resulting position.
-    // Do not silently accept a false '+' or '#'.
-    const checkSuffixes = rawTok.match(/[+#]/g) || [];
-    if (checkSuffixes.length > 1) {
-      console.warn('Invalid repeated check suffix:', rawTok);
-      break;
-    }
-    if (checkSuffixes.length === 1) {
-      const givesCheck = isKingInCheck(nextState, nextState.turn);
-      const isMate = givesCheck && legalMoves(nextState).length === 0;
-      const suffix = checkSuffixes[0];
-      if ((suffix === '+' && (!givesCheck || isMate)) || (suffix === '#' && !isMate)) {
-        console.warn('Incorrect SAN check/mate suffix:', rawTok);
-        break;
-      }
-    }
     state = nextState;
   }
 
