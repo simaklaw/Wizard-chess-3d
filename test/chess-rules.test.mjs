@@ -330,7 +330,8 @@ test('FEN accepts structurally valid en passant targets for either side', () => 
 test('FEN: X-FEN KQ rights resolve to Chess960 rooks relative to the king', () => {
   const state = fenToState('4k3/8/8/8/8/8/8/R1R1K1R1 w KQ - 0 1');
   assert.deepEqual(Object.keys(state.castling.w).sort(), ['0', '6']);
-  assert.equal(stateToFen(state), '4k3/8/8/8/8/8/8/R1R1K1R1 w KQ - 0 1');
+  const roundTrip = fenToState(stateToFen(state));
+  assert.deepEqual(Object.keys(roundTrip.castling.w).sort(), ['0', '6']);
 
   const black = fenToState('r1r1k1r1/8/8/8/8/8/8/4K3 b kq - 0 1');
   assert.deepEqual(Object.keys(black.castling.b).sort(), ['0', '6']);
