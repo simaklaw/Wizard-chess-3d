@@ -415,15 +415,18 @@ export function perft(state, depth) {
 export function fenToState(fen) {
   if (typeof fen !== 'string' || !fen.trim()) throw new Error('Invalid FEN: empty');
   const parts = fen.trim().split(/\s+/);
+  if (parts.length < 4 || parts.length > 6) throw new Error('Invalid FEN: expected 4 to 6 fields');
   const rows = parts[0].split('/');
   if (rows.length !== 8) throw new Error(`Invalid FEN: expected 8 ranks, got ${rows.length}`);
-  if (parts[1] && parts[1] !== 'w' && parts[1] !== 'b') throw new Error(`Invalid FEN: bad side to move "${parts[1]}"`);
+  if (parts[1] !== 'w' && parts[1] !== 'b') throw new Error(`Invalid FEN: bad side to move "${parts[1]}"`);
   const board = Array.from({ length: 8 }, () => Array(8).fill(null));
   for (let i = 0; i < 8; i++) {
     let c = 0;
+    if (/\d{2}/.test(rows[i])) throw new Error(`Invalid FEN: adjacent empty-square counts in rank "${rows[i]}"`);
     for (const ch of rows[i]) {
-      if (/[1-8]/.test(ch)) {
+      if (/[1-9]/.test(ch)) {
         c += Number(ch);
+        if (c > 8) throw new Error(`Invalid FEN: rank "${rows[i]}" exceeds 8 files`);
         continue;
       }
       if (!/[pnbrqkPNBRQK]/.test(ch) || c > 7) throw new Error(`Invalid FEN: bad rank "${rows[i]}"`);
@@ -432,25 +435,116 @@ export function fenToState(fen) {
     }
     if (c !== 8) throw new Error(`Invalid FEN: rank "${rows[i]}" does not have 8 files`);
   }
-  const castling = { w: {}, b: {} };
-  if (parts[2] && parts[2] !== '-') {
-    for (const ch of parts[2]) {
-      if (ch === 'K') castling.w[7] = true;
-      else if (ch === 'Q') castling.w[0] = true;
-      else if (ch === 'k') castling.b[7] = true;
-      else if (ch === 'q') castling.b[0] = true;
-      else if (/[A-H]/.test(ch)) castling.w[FILES.indexOf(ch.toLowerCase())] = true;
-      else if (/[a-h]/.test(ch)) castling.b[FILES.indexOf(ch)] = true;
+  // A playable chess position must contain exactly one king of each color.
+  // The move generator assumes this; missing kings otherwise make every move illegal,
+  // while extra kings are silently ignored by findKing().
+  for (const color of ['w', 'b']) {
+    let kingCount = 0;
+    for (let row = 0; row < 8; row++) {
+      for (let file = 0; file < 8; file++) {
+        const piece = board[row][file];
+        if (!piece) continue;
+        if (piece.type === 'k' && piece.color === color) kingCount++;
+        if (piece.type === 'p' && (row === 0 || row === 7)) {
+          throw new Error('Invalid FEN: pawns cannot occupy the first or eighth rank');
+        }
+      }
+    }
+    if (kingCount !== 1) {
+      throw new Error(`Invalid FEN: expected exactly one ${color === 'w' ? 'white' : 'black'} king`);
     }
   }
-  return {
-    board,
-    turn: parts[1] || 'w',
-    castling,
-    ep: parts[3] && parts[3] !== '-' ? { r: 8 - Number(parts[3][1]), c: FILES.indexOf(parts[3][0]) } : null,
-    halfmove: parts[4] ? Number(parts[4]) : 0,
-    fullmove: parts[5] ? Number(parts[5]) : 1,
-  };
+  const kingSquares = { w: null, b: null };
+  for (let row = 0; row < 8; row++) {
+    for (let file = 0; file < 8; file++) {
+      const piece = board[row][file];
+      if (piece?.type === 'k') kingSquares[piece.color] = { row, file };
+    }
+  }
+  const whiteKing = kingSquares.w;
+  const blackKing = kingSquares.b;
+  if (Math.abs(whiteKing.row - blackKing.row) <= 1 &&
+      Math.abs(whiteKing.file - blackKing.file) <= 1) {
+    throw new Error('Invalid FEN: kings cannot occupy adjacent squares');
+  }
+  const castling = { w: {}, b: {} };
+  if (parts[2] && parts[2] !== '-') {
+    // X-FEN K/Q letters identify the outermost rook on the corresponding
+    // side of the king. Shredder-FEN A-H/a-h letters identify an exact file.
+    // In orthodox chess these resolve to h/a, while Chess960 layouts may differ.
+    const kingFiles = {
+      w: board[7].findIndex((piece) => piece?.type === 'k' && piece.color === 'w'),
+      b: board[0].findIndex((piece) => piece?.type === 'k' && piece.color === 'b'),
+    };
+    for (const ch of parts[2]) {
+      const color = ch === ch.toUpperCase() ? 'w' : 'b';
+      const lower = ch.toLowerCase();
+      let file;
+      if (lower === 'k' || lower === 'q') {
+        const kingFile = kingFiles[color];
+        if (kingFile === -1) {
+          throw new Error(`Invalid FEN: ${color === 'w' ? 'white' : 'black'} castling rights require the king on its home rank`);
+        }
+        const candidates = [];
+        for (let candidate = 0; candidate < 8; candidate++) {
+          const piece = board[color === 'w' ? 7 : 0][candidate];
+          if (piece?.type === 'r' && piece.color === color &&
+              (lower === 'k' ? candidate > kingFile : candidate < kingFile)) {
+            candidates.push(candidate);
+          }
+        }
+        if (!candidates.length) {
+          throw new Error(`Invalid FEN: ${color === 'w' ? 'white' : 'black'} ${lower === 'k' ? 'kingside' : 'queenside'} castling right requires a rook on that side of the king`);
+        }
+        file = lower === 'k' ? Math.max(...candidates) : Math.min(...candidates);
+      } else if (/[a-h]/.test(lower) && ch !== 'K' && ch !== 'Q' && ch !== 'k' && ch !== 'q') {
+        file = FILES.indexOf(lower);
+      } else {
+        throw new Error(`Invalid FEN: bad castling right "${ch}"`);
+      }
+      if (castling[color][file]) throw new Error(`Invalid FEN: duplicate castling right "${ch}"`);
+      castling[color][file] = true;
+    }
+  }
+  for (const color of ['w', 'b']) {
+    const home = color === 'w' ? 7 : 0;
+    const king = board[home].findIndex((piece) => piece?.type === 'k' && piece.color === color);
+    if (Object.keys(castling[color]).length && king === -1) {
+      throw new Error(`Invalid FEN: ${color === 'w' ? 'white' : 'black'} castling rights require the king on its home rank`);
+    }
+    for (const file of Object.keys(castling[color])) {
+      const rook = board[home][Number(file)];
+      if (!rook || rook.type !== 'r' || rook.color !== color) {
+        throw new Error(`Invalid FEN: castling right on file ${FILES[Number(file)]} requires a rook on its home square`);
+      }
+    }
+  }
+  let ep = null;
+  if (parts[3] && parts[3] !== '-') {
+    if (!/^[a-h][36]$/.test(parts[3])) throw new Error(`Invalid FEN: bad en passant square "${parts[3]}"`);
+    const c = FILES.indexOf(parts[3][0]);
+    const r = 8 - Number(parts[3][1]);
+    const expectedRank = parts[1] === 'w' ? 2 : 5;
+    const pawnR = r + (parts[1] === 'w' ? 1 : -1);
+    const originR = r + (parts[1] === 'w' ? -1 : 1);
+    const pawnColor = parts[1] === 'w' ? 'b' : 'w';
+    if (r !== expectedRank || board[r][c] || board[pawnR]?.[c]?.type !== 'p' ||
+        board[pawnR][c].color !== pawnColor || board[originR]?.[c]) {
+      throw new Error(`Invalid FEN: inconsistent en passant square "${parts[3]}"`);
+    }
+    ep = { r, c };
+  }
+  const halfmoveText = parts[4] === undefined ? '0' : parts[4];
+  const fullmoveText = parts[5] === undefined ? '1' : parts[5];
+  // FEN counters are decimal digit fields; reject JavaScript-only numeric forms
+  // such as signs, decimals and exponent notation before converting them.
+  if (!/^\d+$/.test(halfmoveText)) throw new Error('Invalid FEN: bad halfmove clock');
+  if (!/^\d+$/.test(fullmoveText)) throw new Error('Invalid FEN: bad fullmove number');
+  const halfmove = Number(halfmoveText);
+  const fullmove = Number(fullmoveText);
+  if (!Number.isSafeInteger(halfmove) || halfmove < 0) throw new Error('Invalid FEN: bad halfmove clock');
+  if (!Number.isSafeInteger(fullmove) || fullmove < 1) throw new Error('Invalid FEN: bad fullmove number');
+  return { board, turn: parts[1], castling, ep, halfmove, fullmove };
 }
 
 export function stateToFen(state) {
