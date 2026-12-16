@@ -293,7 +293,12 @@ test('FEN rejects malformed fields instead of silently creating corrupt position
   assert.throws(() => fenToState(valid.replace(' - 0 1', ' z9 0 1')), /en passant square/);
   assert.throws(() => fenToState(valid.replace(' - 0 1', ' e3 0 1')), /inconsistent en passant/);
   assert.throws(() => fenToState(valid.replace(' 0 1', ' -1 1')), /halfmove clock/);
+  assert.throws(() => fenToState(valid.replace(' 0 1', ' +1 1')), /halfmove clock/);
+  assert.throws(() => fenToState(valid.replace(' 0 1', ' 1e0 1')), /halfmove clock/);
+  assert.throws(() => fenToState(valid.replace(' 0 1', ' 1.0 1')), /halfmove clock/);
   assert.throws(() => fenToState(valid.replace(' 0 1', ' 0 0')), /fullmove number/);
+  assert.throws(() => fenToState(valid.replace(' 0 1', ' 0 +1')), /fullmove number/);
+  assert.throws(() => fenToState(valid.replace(' 0 1', ' 0 1e0')), /fullmove number/);
 });
 
 test('FEN accepts structurally valid en passant targets for either side', () => {
