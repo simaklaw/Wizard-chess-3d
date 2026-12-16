@@ -183,7 +183,7 @@ test('loads PGN games from their SetUp and FEN tags', () => {
     '[FEN "k7/8/8/8/8/8/8/R5K1 w - - 0 1"]',
     '',
     '1. Ra7+'
-  ].join('\\n');
+  ].join('\n');
   const moves = parseNotationToMoves(pgn);
   assert.equal(moves.length, 1);
   assert.equal(moves[0].san, 'Ra7+');
@@ -192,15 +192,15 @@ test('loads PGN games from their SetUp and FEN tags', () => {
 
 test('rejects inconsistent PGN SetUp and FEN headers', () => {
   assert.throws(
-    () => parseNotationToMoves('[SetUp "1"]\\n1. e4'),
+    () => parseNotationToMoves('[SetUp "1"]\n1. e4'),
     /SetUp "1" requires a FEN tag/,
   );
   assert.throws(
-    () => parseNotationToMoves('[FEN "k7/8/8/8/8/8/8/R5K1 w - - 0 1"]\\n1. Ra7+'),
+    () => parseNotationToMoves('[FEN "k7/8/8/8/8/8/8/R5K1 w - - 0 1"]\n1. Ra7+'),
     /FEN tag requires SetUp "1"/,
   );
   assert.throws(
-    () => parseNotationToMoves('[SetUp "2"]\\n1. e4'),
+    () => parseNotationToMoves('[SetUp "2"]\n1. e4'),
     /unsupported SetUp value/,
   );
 });
@@ -211,7 +211,7 @@ test('explicit FEN option takes precedence over PGN headers', () => {
     '[FEN "k7/8/8/8/8/8/8/R5K1 w - - 0 1"]',
     '',
     '1. e4'
-  ].join('\\n');
+  ].join('\n');
   const moves = parseNotationToMoves(pgn, {
     fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
   });
