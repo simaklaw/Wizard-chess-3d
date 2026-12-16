@@ -105,3 +105,14 @@ test('rejects ambiguous SAN moves unless the origin is disambiguated', () => {
   assert.equal(moves.length, 1);
   assert.deepEqual([moves[0].fromR, moves[0].fromC, moves[0].toR, moves[0].toC], [7, 1, 6, 3]);
 });
+
+test('requires an explicit promotion piece in SAN and supports underpromotion', () => {
+  const fen = '4k3/P7/8/8/8/8/8/4K3 w - - 0 1';
+  assert.equal(parseNotationToMoves('a8', { fen }).length, 0);
+  const queen = parseNotationToMoves('a8=Q', { fen });
+  assert.equal(queen.length, 1);
+  assert.equal(queen[0].promotion, 'queen');
+  const knight = parseNotationToMoves('a8=N', { fen });
+  assert.equal(knight.length, 1);
+  assert.equal(knight[0].promotion, 'knight');
+});
