@@ -414,16 +414,19 @@ export function perft(state, depth) {
 
 export function fenToState(fen) {
   if (typeof fen !== 'string' || !fen.trim()) throw new Error('Invalid FEN: empty');
-  const parts = fen.trim().split(/\s+/);
+  const parts = fen.trim().split(/\\s+/);
+  if (parts.length < 4 || parts.length > 6) throw new Error('Invalid FEN: expected 4 to 6 fields');
   const rows = parts[0].split('/');
   if (rows.length !== 8) throw new Error(`Invalid FEN: expected 8 ranks, got ${rows.length}`);
-  if (parts[1] && parts[1] !== 'w' && parts[1] !== 'b') throw new Error(`Invalid FEN: bad side to move "${parts[1]}"`);
+  if (parts[1] !== 'w' && parts[1] !== 'b') throw new Error(`Invalid FEN: bad side to move "${parts[1]}"`);
   const board = Array.from({ length: 8 }, () => Array(8).fill(null));
   for (let i = 0; i < 8; i++) {
     let c = 0;
+    if (/\\d{2}/.test(rows[i])) throw new Error(`Invalid FEN: adjacent empty-square counts in rank "${rows[i]}"`);
     for (const ch of rows[i]) {
       if (/[1-8]/.test(ch)) {
         c += Number(ch);
+        if (c > 8) throw new Error(`Invalid FEN: rank "${rows[i]}" exceeds 8 files`);
         continue;
       }
       if (!/[pnbrqkPNBRQK]/.test(ch) || c > 7) throw new Error(`Invalid FEN: bad rank "${rows[i]}"`);
@@ -435,22 +438,39 @@ export function fenToState(fen) {
   const castling = { w: {}, b: {} };
   if (parts[2] && parts[2] !== '-') {
     for (const ch of parts[2]) {
-      if (ch === 'K') castling.w[7] = true;
-      else if (ch === 'Q') castling.w[0] = true;
-      else if (ch === 'k') castling.b[7] = true;
-      else if (ch === 'q') castling.b[0] = true;
-      else if (/[A-H]/.test(ch)) castling.w[FILES.indexOf(ch.toLowerCase())] = true;
-      else if (/[a-h]/.test(ch)) castling.b[FILES.indexOf(ch)] = true;
+      let color;
+      let file;
+      if (ch === 'K') { color = 'w'; file = 7; }
+      else if (ch === 'Q') { color = 'w'; file = 0; }
+      else if (ch === 'k') { color = 'b'; file = 7; }
+      else if (ch === 'q') { color = 'b'; file = 0; }
+      else if (/[A-H]/.test(ch)) { color = 'w'; file = FILES.indexOf(ch.toLowerCase()); }
+      else if (/[a-h]/.test(ch)) { color = 'b'; file = FILES.indexOf(ch); }
+      else throw new Error(`Invalid FEN: bad castling right "${ch}"`);
+      if (castling[color][file]) throw new Error(`Invalid FEN: duplicate castling right "${ch}"`);
+      castling[color][file] = true;
     }
   }
-  return {
-    board,
-    turn: parts[1] || 'w',
-    castling,
-    ep: parts[3] && parts[3] !== '-' ? { r: 8 - Number(parts[3][1]), c: FILES.indexOf(parts[3][0]) } : null,
-    halfmove: parts[4] ? Number(parts[4]) : 0,
-    fullmove: parts[5] ? Number(parts[5]) : 1,
-  };
+  let ep = null;
+  if (parts[3] && parts[3] !== '-') {
+    if (!/^[a-h][36]$/.test(parts[3])) throw new Error(`Invalid FEN: bad en passant square "${parts[3]}"`);
+    const c = FILES.indexOf(parts[3][0]);
+    const r = 8 - Number(parts[3][1]);
+    const expectedRank = parts[1] === 'w' ? 2 : 5;
+    const pawnR = r + (parts[1] === 'w' ? 1 : -1);
+    const originR = r + (parts[1] === 'w' ? -1 : 1);
+    const pawnColor = parts[1] === 'w' ? 'b' : 'w';
+    if (r !== expectedRank || board[r][c] || board[pawnR]?.[c]?.type !== 'p' ||
+        board[pawnR][c].color !== pawnColor || board[originR]?.[c]) {
+      throw new Error(`Invalid FEN: inconsistent en passant square "${parts[3]}"`);
+    }
+    ep = { r, c };
+  }
+  const halfmove = parts[4] === undefined ? 0 : Number(parts[4]);
+  const fullmove = parts[5] === undefined ? 1 : Number(parts[5]);
+  if (!Number.isSafeInteger(halfmove) || halfmove < 0) throw new Error('Invalid FEN: bad halfmove clock');
+  if (!Number.isSafeInteger(fullmove) || fullmove < 1) throw new Error('Invalid FEN: bad fullmove number');
+  return { board, turn: parts[1], castling, ep, halfmove, fullmove };
 }
 
 export function stateToFen(state) {
