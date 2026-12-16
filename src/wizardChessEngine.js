@@ -2403,7 +2403,7 @@ export function initWizardChess() {
       const epoch = gameEpoch;
       const hintColor = currentTurn;
       const state = buildCoreState(hintColor);
-      const hintOptions = { depth: 4, jitter: 0, nodeLimit: 200000, timeLimitMs: 800, repetitionKeys: Object.keys(repetitionCounts) };
+      const hintOptions = { depth: 4, jitter: 0, nodeLimit: 200000, timeLimitMs: 800, repetitionCounts: { ...repetitionCounts } };
       let result = null;
       try {
         result = await requestAiSearch(state, hintOptions);
@@ -5164,7 +5164,7 @@ export function initWizardChess() {
 
     // Positions already played: the search treats repeating one as a draw.
     function withSearchContext(profile) {
-      return { ...profile, repetitionKeys: Object.keys(repetitionCounts) };
+      return { ...profile, repetitionCounts: { ...repetitionCounts } };
     }
 
     function coreMoveToEngineMove(coreMove) {
