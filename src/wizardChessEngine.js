@@ -1963,6 +1963,7 @@ export function initWizardChess() {
       const tpl = pieceTemplates[`${type}_${color}`];
       let root;
       let mixer = null;
+      let sculptMat = null;
       const actions = {};
 
       if (tpl && tpl.scene) {
@@ -1976,7 +1977,7 @@ export function initWizardChess() {
           queen: 0xb49b75,
           king: 0x9c8799
         };
-        const sculptMat = primaryMat.clone();
+        sculptMat = primaryMat.clone();
         sculptMat.color.lerp(new THREE.Color(pieceTints[type] || 0xffffff), 0.20);
         root.traverse((child) => {
           const nm = child.name || '';
