@@ -604,10 +604,11 @@ test('Text move entry, Yandex gameplay state, audio gesture unlock and localized
 });
 test('Checkmate fall replay restores the king and attacker before a second choreography', () => {
   const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
-  assert.ok(engineJs.includes("const replayData = checkmateState.phase === 'fallen' ? checkmateState.replay : null;"), 'replay must be available after the first king fall');
+  assert.ok(engineJs.includes('const replayData = checkmateState.replay;'), 'replay data must persist after the first king fall');
   assert.ok(engineJs.includes('boardState[saved.kingR][saved.kingC] = saved.kingPiece;'), 'replay must restore the fallen king to the board state');
   assert.ok(engineJs.includes('saved.kingPiece.mesh.quaternion.identity();'), 'replay must reset the fallen king transform');
   assert.ok(engineJs.includes('attackerPiece = replayData.attackerPiece;'), 'replay must reuse the original checkmating attacker');
+  assert.ok(engineJs.includes('activeMoveTweens.indexOf(checkmateState.tween)'), 'replay must stop an earlier fall tween before restarting');
   assert.ok(engineJs.includes('checkmateState.replay = null;'), 'new games must clear stale replay state');
   assert.ok(engineJs.includes('pieceTints = {'), 'piece models must have controlled per-type visual differentiation');
 });
