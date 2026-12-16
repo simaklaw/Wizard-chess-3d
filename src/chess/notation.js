@@ -21,16 +21,27 @@ const RESULT_PATTERN = /^(1-0|0-1|1\/2-1\/2|\*)$/;
 const CASTLING_PATTERN = /^(O-O-O|0-0-0|O-O|0-0)[+#!?]*$/i;
 const UCI_PATTERN = /^([a-h])([1-8])[-x]?([a-h])([1-8])(?:=?([qrbnQRBN]))?$/;
 
-/** Removes (possibly nested) parenthesised variations. */
+/** Removes balanced (possibly nested) parenthesised variations.
+ * If a variation is malformed, stop at its opening/closing delimiter rather
+ * than accidentally joining later text into the main line.
+ */
 function stripVariations(text) {
   let depth = 0;
   let out = '';
+  let outerVariationOutputLength = -1;
   for (const ch of text) {
-    if (ch === '(') depth++;
-    else if (ch === ')') depth = Math.max(0, depth - 1);
-    else if (depth === 0) out += ch;
+    if (ch === '(') {
+      if (depth === 0) outerVariationOutputLength = out.length;
+      depth++;
+    } else if (ch === ')') {
+      if (depth === 0) break;
+      depth--;
+      if (depth === 0) outerVariationOutputLength = -1;
+    } else if (depth === 0) {
+      out += ch;
+    }
   }
-  return out;
+  return depth > 0 ? out.slice(0, outerVariationOutputLength) : out;
 }
 
 /** Strips PGN headers, comments, NAGs, variations and move numbers. */
