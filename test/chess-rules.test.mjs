@@ -325,3 +325,17 @@ test('FEN: castling rights require the king and matching rook on their home squa
   assert.doesNotThrow(() => fenToState('rkrnnbqb/pppppppp/8/8/8/8/PPPPPPPP/RKRNNBQB w AaCc - 0 1'));
 });
 
+
+
+test('FEN rejects positions with missing or duplicate kings', () => {
+  assert.throws(() => fenToState('4k3/8/8/8/8/8/8/8 w - - 0 1'), /exactly one white king/);
+  assert.throws(() => fenToState('8/8/8/8/8/8/8/4K3 w - - 0 1'), /exactly one black king/);
+  assert.throws(() => fenToState('4k3/8/8/8/8/8/8/4K2K w - - 0 1'), /exactly one white king/);
+  assert.throws(() => fenToState('4k2k/8/8/8/8/8/8/4K3 w - - 0 1'), /exactly one black king/);
+});
+
+test('FEN rejects adjacent kings and pawns stranded on promotion ranks', () => {
+  assert.throws(() => fenToState('8/8/8/8/8/8/4k3/4K3 w - - 0 1'), /kings cannot occupy adjacent squares/);
+  assert.throws(() => fenToState('p3k3/8/8/8/8/8/8/4K3 w - - 0 1'), /pawns cannot occupy/);
+  assert.throws(() => fenToState('4k3/8/8/8/8/8/8/P3K3 w - - 0 1'), /pawns cannot occupy/);
+});
