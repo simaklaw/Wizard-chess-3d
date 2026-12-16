@@ -414,7 +414,7 @@ export function perft(state, depth) {
 
 export function fenToState(fen) {
   if (typeof fen !== 'string' || !fen.trim()) throw new Error('Invalid FEN: empty');
-  const parts = fen.trim().split(/\\s+/);
+  const parts = fen.trim().split(/\s+/);
   if (parts.length < 4 || parts.length > 6) throw new Error('Invalid FEN: expected 4 to 6 fields');
   const rows = parts[0].split('/');
   if (rows.length !== 8) throw new Error(`Invalid FEN: expected 8 ranks, got ${rows.length}`);
@@ -422,7 +422,7 @@ export function fenToState(fen) {
   const board = Array.from({ length: 8 }, () => Array(8).fill(null));
   for (let i = 0; i < 8; i++) {
     let c = 0;
-    if (/\\d{2}/.test(rows[i])) throw new Error(`Invalid FEN: adjacent empty-square counts in rank "${rows[i]}"`);
+    if (/\d{2}/.test(rows[i])) throw new Error(`Invalid FEN: adjacent empty-square counts in rank "${rows[i]}"`);
     for (const ch of rows[i]) {
       if (/[1-8]/.test(ch)) {
         c += Number(ch);
