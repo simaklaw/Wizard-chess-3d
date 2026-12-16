@@ -36,6 +36,8 @@ function stripVariations(text) {
 /** Strips PGN headers, comments, NAGs, variations and move numbers. */
 function tokenizeNotation(notationText) {
   const cleaned = String(notationText || '')
+    // PGN escape lines begin with '%' in column 1 and are ignored by readers.
+    .replace(/^%[^\r\n]*(?:\r?\n|$)/gm, ' ')
     .replace(/\[[^\]]*\]/g, ' ')
     .replace(/\{[^}]*\}/g, ' ')
     .replace(/;[^\n]*/g, ' ')
