@@ -435,6 +435,25 @@ export function fenToState(fen) {
     }
     if (c !== 8) throw new Error(`Invalid FEN: rank "${rows[i]}" does not have 8 files`);
   }
+  // A playable chess position must contain exactly one king of each color.
+  // The move generator assumes this; missing kings otherwise make every move illegal,
+  // while extra kings are silently ignored by findKing().
+  for (const color of ['w', 'b']) {
+    let kingCount = 0;
+    for (let row = 0; row < 8; row++) {
+      for (let file = 0; file < 8; file++) {
+        const piece = board[row][file];
+        if (!piece) continue;
+        if (piece.type === 'k' && piece.color === color) kingCount++;
+        if (piece.type === 'p' && (row === 0 || row === 7)) {
+          throw new Error('Invalid FEN: pawns cannot occupy the first or eighth rank');
+        }
+      }
+    }
+    if (kingCount !== 1) {
+      throw new Error(`Invalid FEN: expected exactly one ${color === 'w' ? 'white' : 'black'} king`);
+    }
+  }
   const castling = { w: {}, b: {} };
   if (parts[2] && parts[2] !== '-') {
     for (const ch of parts[2]) {
