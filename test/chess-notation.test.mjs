@@ -91,3 +91,17 @@ test('parses against a custom starting position (FEN)', () => {
   assert.equal(moves[0].pieceType, 'rook');
   assert.deepEqual([moves[0].fromR, moves[0].fromC, moves[0].toR, moves[0].toC], [7, 0, 0, 0]);
 });
+
+test('rejects SAN captures that omit the required x marker', () => {
+  const fen = '4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1';
+  assert.equal(parseNotationToMoves('ed5', { fen }).length, 0);
+  assert.equal(parseNotationToMoves('exd5', { fen }).length, 1);
+});
+
+test('rejects ambiguous SAN moves unless the origin is disambiguated', () => {
+  const fen = '4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1';
+  assert.equal(parseNotationToMoves('Nd2', { fen }).length, 0);
+  const moves = parseNotationToMoves('Nbd2', { fen });
+  assert.equal(moves.length, 1);
+  assert.deepEqual([moves[0].fromR, moves[0].fromC, moves[0].toR, moves[0].toC], [7, 1, 6, 3]);
+});
