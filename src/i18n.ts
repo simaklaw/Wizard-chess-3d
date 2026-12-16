@@ -102,6 +102,7 @@ export interface Translations {
   menuTitle: string;
   matchSettings: string;
   promotionLabel: string;
+  promotionChoosePrompt: string;
   promoQueen: string;
   promoRook: string;
   promoBishop: string;
@@ -308,6 +309,7 @@ export const translations: Record<Language, Translations> = {
     menuTitle: 'Sanctum Menu',
     matchSettings: 'Match Settings',
     promotionLabel: 'Pawn promotion',
+    promotionChoosePrompt: 'Choose the piece for your pawn',
     promoQueen: 'Queen',
     promoRook: 'Rook',
     promoBishop: 'Bishop',
@@ -507,6 +509,7 @@ export const translations: Record<Language, Translations> = {
     menuTitle: 'Меню святилища',
     matchSettings: 'Настройки партии',
     promotionLabel: 'Превращение пешки',
+    promotionChoosePrompt: 'Выберите фигуру для превращения пешки',
     promoQueen: 'Ферзь',
     promoRook: 'Ладья',
     promoBishop: 'Слон',
