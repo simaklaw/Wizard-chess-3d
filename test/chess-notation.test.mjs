@@ -143,3 +143,17 @@ test('rejects malformed SAN disambiguation and repeated capture markers', () => 
   assert.equal(parseNotationToMoves('exxd5', { fen: pawns }).length, 0, 'duplicate capture marker is invalid');
   assert.equal(parseNotationToMoves('exd5', { fen: pawns }).length, 1, 'valid pawn capture remains accepted');
 });
+
+
+test('validates an explicit x marker in coordinate notation', () => {
+  const captureFen = '4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1';
+  const capture = parseNotationToMoves('e4xd5', { fen: captureFen });
+  assert.equal(capture.length, 1, 'e4xd5 is a valid explicit coordinate capture');
+  assert.equal(capture[0].capture, true);
+
+  const quietFen = '4k3/8/8/8/8/8/8/4K2R w - - 0 1';
+  assert.equal(parseNotationToMoves('e1xd1', { fen: quietFen }).length, 0,
+    'an explicit x must not label a quiet king move as a capture');
+  assert.equal(parseNotationToMoves('e1d1', { fen: quietFen }).length, 1,
+    'ordinary UCI without a separator remains accepted');
+});
