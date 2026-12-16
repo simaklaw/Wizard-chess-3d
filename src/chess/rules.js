@@ -483,8 +483,8 @@ export function fenToState(fen) {
   const fullmoveText = parts[5] === undefined ? '1' : parts[5];
   // FEN counters are decimal digit fields; reject JavaScript-only numeric forms
   // such as signs, decimals and exponent notation before converting them.
-  if (!/^\\d+$/.test(halfmoveText)) throw new Error('Invalid FEN: bad halfmove clock');
-  if (!/^\\d+$/.test(fullmoveText)) throw new Error('Invalid FEN: bad fullmove number');
+  if (!/^\d+$/.test(halfmoveText)) throw new Error('Invalid FEN: bad halfmove clock');
+  if (!/^\d+$/.test(fullmoveText)) throw new Error('Invalid FEN: bad fullmove number');
   const halfmove = Number(halfmoveText);
   const fullmove = Number(fullmoveText);
   if (!Number.isSafeInteger(halfmove) || halfmove < 0) throw new Error('Invalid FEN: bad halfmove clock');
