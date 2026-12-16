@@ -69,7 +69,7 @@ function findUciMove(moves, rawTok) {
       (m.promotion || null) === promo &&
       // The optional x in this coordinate dialect is an explicit capture claim.
       // Plain UCI (without a separator) remains valid for captures and quiet moves.
-      (uci[0][4] !== 'x' || Boolean(m.capture || m.isEnPassant))
+      (uci[0][2] !== 'x' || Boolean(m.capture || m.isEnPassant))
     ) || null
   );
 }
