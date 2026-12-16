@@ -151,6 +151,11 @@ test('validates an explicit x marker in coordinate notation', () => {
   assert.equal(capture.length, 1, 'e4xd5 is a valid explicit coordinate capture');
   assert.equal(capture[0].capture, true);
 
+  const enPassantFen = '4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1';
+  const enPassant = parseNotationToMoves('e5xd6', { fen: enPassantFen });
+  assert.equal(enPassant.length, 1, 'e5xd6 is a valid explicit en-passant capture');
+  assert.equal(enPassant[0].capture, true, 'the exported move marks en passant as capture');
+
   const quietFen = '4k3/8/8/8/8/8/8/4K2R w - - 0 1';
   assert.equal(parseNotationToMoves('e1xd1', { fen: quietFen }).length, 0,
     'an explicit x must not label a quiet king move as a capture');
