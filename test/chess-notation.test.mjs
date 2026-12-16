@@ -98,7 +98,7 @@ test('ignores PGN escape lines without treating their contents as moves', () => 
     '1. e4 e5',
     '% another ignored escape line',
     '2. Nf3 Nc6'
-  ].join('\\n');
+  ].join('\n');
   const moves = parseNotationToMoves(pgn);
   assert.equal(moves.length, 4);
   assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5', 'Nf3', 'Nc6']);
