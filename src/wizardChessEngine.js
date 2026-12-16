@@ -1220,7 +1220,8 @@ export function initWizardChess() {
 
     function buildBoardCoordinateLabels() {
       while (boardCoordinateGroup.children.length) {
-        const old = boardCoordinateGroup.children.pop();
+        const old = boardCoordinateGroup.children[0];
+        boardCoordinateGroup.remove(old);
         if (old.material?.map) old.material.map.dispose();
         old.material?.dispose();
       }
