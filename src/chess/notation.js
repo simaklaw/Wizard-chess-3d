@@ -12,7 +12,7 @@
  * Pure module: no DOM, no Three.js — testable with `node --test`.
  */
 
-import { createInitialState, fenToState, makeMove, legalMoves } from './rules.js';
+import { createInitialState, fenToState, makeMove, legalMoves, isKingInCheck } from './rules.js';
 
 const CORE_TO_ENGINE_TYPE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const PROMO_TO_ENGINE = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
@@ -21,30 +21,48 @@ const RESULT_PATTERN = /^(1-0|0-1|1\/2-1\/2|\*)$/;
 const CASTLING_PATTERN = /^(O-O-O|0-0-0|O-O|0-0)[+#!?]*$/i;
 const UCI_PATTERN = /^([a-h])([1-8])[-x]?([a-h])([1-8])(?:=?([qrbnQRBN]))?$/;
 
-/** Removes (possibly nested) parenthesised variations. */
+/** Removes balanced (possibly nested) parenthesised variations.
+ * If a variation is malformed, stop at its opening/closing delimiter rather
+ * than accidentally joining later text into the main line.
+ */
 function stripVariations(text) {
   let depth = 0;
   let out = '';
+  let outerVariationOutputLength = -1;
   for (const ch of text) {
-    if (ch === '(') depth++;
-    else if (ch === ')') depth = Math.max(0, depth - 1);
-    else if (depth === 0) out += ch;
+    if (ch === '(') {
+      if (depth === 0) outerVariationOutputLength = out.length;
+      depth++;
+    } else if (ch === ')') {
+      if (depth === 0) break;
+      depth--;
+      if (depth === 0) outerVariationOutputLength = -1;
+    } else if (depth === 0) {
+      out += ch;
+    }
   }
-  return out;
+  return depth > 0 ? out.slice(0, outerVariationOutputLength) : out;
 }
 
 /** Strips PGN headers, comments, NAGs, variations and move numbers. */
 function tokenizeNotation(notationText) {
   const cleaned = String(notationText || '')
+    // PGN escape lines begin with '%' in column 1 and are ignored by readers.
+    .replace(/^%[^\r\n]*(?:\r?\n|$)/gm, ' ')
     .replace(/\[[^\]]*\]/g, ' ')
     .replace(/\{[^}]*\}/g, ' ')
     .replace(/;[^\n]*/g, ' ')
     .replace(/\$\d+/g, ' ');
 
-  return stripVariations(cleaned)
+  const tokens = stripVariations(cleaned)
     .split(/\s+/)
     .map((t) => t.replace(/^\d+\.+/g, '').trim())
-    .filter((t) => t && !RESULT_PATTERN.test(t) && !/^\d+\.?$/.test(t));
+    .filter((t) => t && !/^\d+\.?$/.test(t) && !/^(?:!{1,2}|\?{1,2}|!\?|\?!)$/.test(t));
+
+  // A PGN result terminates this game. Do not parse a following game's moves
+  // as if they continued the current position.
+  const resultIndex = tokens.findIndex((token) => RESULT_PATTERN.test(token));
+  return resultIndex === -1 ? tokens : tokens.slice(0, resultIndex);
 }
 
 function findCastlingMove(moves, rawTok) {
@@ -66,7 +84,10 @@ function findUciMove(moves, rawTok) {
     moves.find((m) =>
       m.from.r === fromR && m.from.c === fromC &&
       m.to.r === toR && m.to.c === toC &&
-      (m.promotion || null) === promo
+      (m.promotion || null) === promo &&
+      // The optional x in this coordinate dialect is an explicit capture claim.
+      // Plain UCI (without a separator) remains valid for captures and quiet moves.
+      (uci[0][2] !== 'x' || Boolean(m.capture || m.isEnPassant))
     ) || null
   );
 }
@@ -99,30 +120,47 @@ function findSanMove(state, moves, rawTok) {
   if (!destMatch) return null;
   const toC = destMatch[1].charCodeAt(0) - 97;
   const toR = 8 - parseInt(destMatch[2], 10);
-  const requiresCapture = rest.includes('x');
-  const prefix = rest.slice(0, rest.length - 2).replace(/x/g, '');
+  const rawPrefix = rest.slice(0, rest.length - 2);
+  const captureMarkers = (rawPrefix.match(/x/g) || []).length;
+  if (captureMarkers > 1 || (captureMarkers === 1 && !rawPrefix.endsWith('x'))) return null;
+  const requiresCapture = captureMarkers === 1;
+  const prefix = requiresCapture ? rawPrefix.slice(0, -1) : rawPrefix;
+
+  // Enforce SAN grammar instead of silently accepting repeated or reordered
+  // disambiguation characters. Pawns use a source file only on captures;
+  // pieces may use file, rank, or file+rank (in that order).
+  if (pieceType === 'p') {
+    if (requiresCapture ? !/^[a-h]$/.test(prefix) : prefix !== '') return null;
+  } else if (!/^(?:[a-h][1-8]?|[1-8])?$/.test(prefix)) {
+    return null;
+  }
 
   let disambigC = null;
   let disambigR = null;
-  for (const ch of prefix) {
-    if (ch >= 'a' && ch <= 'h') disambigC = ch.charCodeAt(0) - 97;
-    else if (ch >= '1' && ch <= '8') disambigR = 8 - parseInt(ch, 10);
+  if (prefix.length) {
+    if (/[a-h]/.test(prefix[0])) disambigC = prefix.charCodeAt(0) - 97;
+    if (/[1-8]/.test(prefix[prefix.length - 1])) {
+      disambigR = 8 - parseInt(prefix[prefix.length - 1], 10);
+    }
   }
 
+  const candidates = [];
   for (const m of moves) {
     if (m.to.r !== toR || m.to.c !== toC) continue;
-    // An explicit "=N" must match the promotion piece; without "=" the move
-    // is accepted only as the default queen promotion (or a non-promotion).
-    if (m.promotion && m.promotion !== (promotion || 'q')) continue;
+    // SAN promotion must explicitly name the promoted piece (e.g. e8=Q).
+    if (m.promotion && (!promotion || m.promotion !== promotion)) continue;
     if (!m.promotion && promotion) continue;
-    if (requiresCapture && !(m.capture || m.isEnPassant)) continue;
+    // SAN's capture marker is mandatory exactly when the legal move captures.
+    if (requiresCapture !== Boolean(m.capture || m.isEnPassant)) continue;
     if (disambigC !== null && m.from.c !== disambigC) continue;
     if (disambigR !== null && m.from.r !== disambigR) continue;
     const mover = state.board[m.from.r][m.from.c];
     if (!mover || mover.type !== pieceType) continue;
-    return m;
+    candidates.push(m);
   }
-  return null;
+  // SAN must identify one legal move. Never silently choose the first of
+  // several same-piece moves to the same destination.
+  return candidates.length === 1 ? candidates[0] : null;
 }
 
 /**
@@ -152,6 +190,24 @@ export function parseNotationToMoves(notationText, options = {}) {
       break;
     }
 
+    const nextState = makeMove(state, matched);
+    // A supplied SAN check/mate suffix is a claim about the resulting position.
+    // Validate it before recording the move so an invalid token is not retained.
+    const checkSuffixes = rawTok.match(/[+#]/g) || [];
+    if (checkSuffixes.length > 1) {
+      console.warn('Invalid repeated check suffix:', rawTok);
+      break;
+    }
+    if (checkSuffixes.length === 1) {
+      const givesCheck = isKingInCheck(nextState, nextState.turn);
+      const isMate = givesCheck && legalMoves(nextState).length === 0;
+      const suffix = checkSuffixes[0];
+      if ((suffix === '+' && (!givesCheck || isMate)) || (suffix === '#' && !isMate)) {
+        console.warn('Incorrect SAN check/mate suffix:', rawTok);
+        break;
+      }
+    }
+
     const movingPiece = state.board[matched.from.r][matched.from.c];
     parsedMoves.push({
       index: parsedMoves.length,
@@ -168,7 +224,7 @@ export function parseNotationToMoves(notationText, options = {}) {
       promotion: matched.promotion ? PROMO_TO_ENGINE[matched.promotion] : 'queen'
     });
 
-    state = makeMove(state, matched);
+    state = nextState;
   }
 
   return parsedMoves;
