@@ -12,7 +12,7 @@
  * Pure module: no DOM, no Three.js — testable with `node --test`.
  */
 
-import { createInitialState, fenToState, makeMove, legalMoves } from './rules.js';
+import { createInitialState, fenToState, makeMove, legalMoves, isKingInCheck } from './rules.js';
 
 const CORE_TO_ENGINE_TYPE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const PROMO_TO_ENGINE = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
@@ -171,7 +171,24 @@ export function parseNotationToMoves(notationText, options = {}) {
       promotion: matched.promotion ? PROMO_TO_ENGINE[matched.promotion] : 'queen'
     });
 
-    state = makeMove(state, matched);
+    const nextState = makeMove(state, matched);
+    // A supplied SAN check/mate suffix is a claim about the resulting position.
+    // Do not silently accept a false '+' or '#'.
+    const checkSuffixes = rawTok.match(/[+#]/g) || [];
+    if (checkSuffixes.length > 1) {
+      console.warn('Invalid repeated check suffix:', rawTok);
+      break;
+    }
+    if (checkSuffixes.length === 1) {
+      const givesCheck = isKingInCheck(nextState, nextState.turn);
+      const isMate = givesCheck && legalMoves(nextState).length === 0;
+      const suffix = checkSuffixes[0];
+      if ((suffix === '+' && (!givesCheck || isMate)) || (suffix === '#' && !isMate)) {
+        console.warn('Incorrect SAN check/mate suffix:', rawTok);
+        break;
+      }
+    }
+    state = nextState;
   }
 
   return parsedMoves;
