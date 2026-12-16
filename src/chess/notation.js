@@ -173,9 +173,52 @@ function findSanMove(state, moves, rawTok) {
  * @returns {Array<object>} moves: { index, ply, moveNumber, color, san,
  *   fromR, fromC, toR, toC, pieceType, capture, promotion }
  */
+/** Reads PGN tag pairs from the header only, preserving explicit caller override. */
+function startingFenFromPgn(notationText, options) {
+  if (options.fen) return options.fen;
+
+  const headerTags = [];
+  let headerStarted = false;
+  for (const line of String(notationText || '').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      if (headerStarted) break;
+      continue;
+    }
+    // PGN escape lines are ignored and do not end the tag section.
+    if (/^%/.test(line)) continue;
+
+    const tag = line.match(/^[ \t]*\[([A-Za-z][A-Za-z0-9_]*)[ \t]+"((?:[^"\\]|\\.)*)"\][ \t]*$/);
+    if (!tag) {
+      if (trimmed.startsWith('[')) throw new Error('Invalid PGN: malformed tag pair');
+      break;
+    }
+    headerStarted = true;
+    headerTags.push({ name: tag[1], value: tag[2].replace(/\\(["\\])/g, '$1') });
+  }
+
+  const setupTags = headerTags.filter((tag) => tag.name === 'SetUp');
+  const fenTags = headerTags.filter((tag) => tag.name === 'FEN');
+  if (setupTags.length > 1 || fenTags.length > 1) {
+    throw new Error('Invalid PGN: duplicate SetUp or FEN tag');
+  }
+  const setup = setupTags[0]?.value ?? null;
+  const fen = fenTags[0]?.value ?? null;
+  if (setup === '1') {
+    if (!fen) throw new Error('Invalid PGN: SetUp "1" requires a FEN tag');
+    return fen;
+  }
+  if (fen) throw new Error('Invalid PGN: FEN tag requires SetUp "1"');
+  if (setup !== null && setup !== '0') {
+    throw new Error('Invalid PGN: unsupported SetUp value "' + setup + '"');
+  }
+  return null;
+}
+
 export function parseNotationToMoves(notationText, options = {}) {
   const tokens = tokenizeNotation(notationText);
-  let state = options.fen ? fenToState(options.fen) : createInitialState();
+  const startingFen = startingFenFromPgn(notationText, options);
+  let state = startingFen ? fenToState(startingFen) : createInitialState();
 
   const parsedMoves = [];
   for (const rawTok of tokens) {
