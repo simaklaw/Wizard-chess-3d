@@ -435,6 +435,29 @@ export function fenToState(fen) {
     }
     if (c !== 8) throw new Error(`Invalid FEN: rank "${rows[i]}" does not have 8 files`);
   }
+  // A playable chess position must contain exactly one king per side,
+  // and pawns cannot remain on either promotion rank.
+  const kingSquares = { w: [], b: [] };
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const piece = board[r][c];
+      if (!piece) continue;
+      if (piece.type === 'k') kingSquares[piece.color].push({ r, c });
+      if (piece.type === 'p' && (r === 0 || r === 7)) {
+        throw new Error('Invalid FEN: pawns cannot occupy the first or eighth rank');
+      }
+    }
+  }
+  for (const color of ['w', 'b']) {
+    if (kingSquares[color].length !== 1) {
+      throw new Error(`Invalid FEN: expected exactly one ${color === 'w' ? 'white' : 'black'} king`);
+    }
+  }
+  const [whiteKing] = kingSquares.w;
+  const [blackKing] = kingSquares.b;
+  if (Math.max(Math.abs(whiteKing.r - blackKing.r), Math.abs(whiteKing.c - blackKing.c)) <= 1) {
+    throw new Error('Invalid FEN: kings cannot occupy adjacent squares');
+  }
   const castling = { w: {}, b: {} };
   if (parts[2] && parts[2] !== '-') {
     for (const ch of parts[2]) {
