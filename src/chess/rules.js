@@ -451,6 +451,19 @@ export function fenToState(fen) {
       castling[color][file] = true;
     }
   }
+  for (const color of ['w', 'b']) {
+    const home = color === 'w' ? 7 : 0;
+    const king = board[home].findIndex((piece) => piece?.type === 'k' && piece.color === color);
+    if (Object.keys(castling[color]).length && king === -1) {
+      throw new Error(`Invalid FEN: ${color === 'w' ? 'white' : 'black'} castling rights require the king on its home rank`);
+    }
+    for (const file of Object.keys(castling[color])) {
+      const rook = board[home][Number(file)];
+      if (!rook || rook.type !== 'r' || rook.color !== color) {
+        throw new Error(`Invalid FEN: castling right on file ${FILES[Number(file)]} requires a rook on its home square`);
+      }
+    }
+  }
   let ep = null;
   if (parts[3] && parts[3] !== '-') {
     if (!/^[a-h][36]$/.test(parts[3])) throw new Error(`Invalid FEN: bad en passant square "${parts[3]}"`);
