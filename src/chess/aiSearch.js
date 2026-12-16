@@ -158,8 +158,8 @@ let nodeLimit = DEFAULT_NODE_LIMIT;
 let deadline = Infinity;
 let aborted = false;
 let abortable = false; // depth 1 must always finish so there is always a move
-let repetitionSet = null;
-let pathKeys = [];
+let repetitionCounts = new Map();
+let pathCounts = new Map();
 
 const REPETITION_CHECK_PLY = 6; // keys are costly: only the first plies can repeat meaningfully
 
@@ -241,12 +241,14 @@ function negamax(state, depth, alpha, beta, ply) {
     const evasions = legalMoves(state);
     return evasions.length === 0 ? -MATE_SCORE + ply : 0;
   }
-  let pushedKey = false;
-  if (repetitionSet && ply <= REPETITION_CHECK_PLY) {
+  let pushedKey = null;
+  if (repetitionCounts.size && ply <= REPETITION_CHECK_PLY) {
     const key = positionKey(state);
-    if (repetitionSet.has(key) || pathKeys.includes(key)) return 0;
-    pathKeys.push(key);
-    pushedKey = true;
+    const historicalCount = repetitionCounts.get(key) || 0;
+    const searchPathCount = pathCounts.get(key) || 0;
+    if (historicalCount + searchPathCount >= 3) return 0;
+    pathCounts.set(key, searchPathCount + 1);
+    pushedKey = key;
   }
   try {
     // Check extension at the horizon: a side in check must see its evasions (or
@@ -272,7 +274,11 @@ function negamax(state, depth, alpha, beta, ply) {
     }
     return best;
   } finally {
-    if (pushedKey) pathKeys.pop();
+    if (pushedKey !== null) {
+      const count = pathCounts.get(pushedKey) || 0;
+      if (count <= 1) pathCounts.delete(pushedKey);
+      else pathCounts.set(pushedKey, count - 1);
+    }
   }
 }
 
@@ -281,9 +287,11 @@ function negamax(state, depth, alpha, beta, ply) {
  *
  * @param {object} state - core rules state (see src/chess/rules.js).
  * @param {{depth?: number, jitter?: number, nodeLimit?: number, timeLimitMs?: number,
- *          repetitionKeys?: string[]}} options
- *   `depth` is the maximum depth of the iterative deepening; `repetitionKeys`
- *   are positionKey()s already seen in the game (a repeat scores as a draw).
+ *          repetitionCounts?: Record<string, number>, repetitionKeys?: string[]}} options
+ *   `repetitionCounts` contains historical occurrence counts by position key.
+ *   A position scores as a draw only when history plus this search line reaches
+ *   the official threefold threshold. Legacy `repetitionKeys` are treated as
+ *   one historical occurrence each.
  * @returns {{move: object|null, score: number, nodes: number, depth: number}}
  *   `move` is a core rules move (from/to/capture/castle/promotion...) or
  *   null when the game is over (checkmate/stalemate). `depth` is the deepest
@@ -294,10 +302,18 @@ export function searchBestMove(state, options = {}) {
   const jitter = Number(options.jitter) || 0;
   nodeLimit = Number(options.nodeLimit) || DEFAULT_NODE_LIMIT;
   deadline = options.timeLimitMs > 0 ? Date.now() + Number(options.timeLimitMs) : Infinity;
-  repetitionSet = Array.isArray(options.repetitionKeys) && options.repetitionKeys.length
-    ? new Set(options.repetitionKeys)
-    : null;
-  pathKeys = [];
+  repetitionCounts = new Map();
+  if (options.repetitionCounts && typeof options.repetitionCounts === 'object' && !Array.isArray(options.repetitionCounts)) {
+    for (const [key, count] of Object.entries(options.repetitionCounts)) {
+      if (typeof key === 'string' && Number.isInteger(count) && count > 0) repetitionCounts.set(key, count);
+    }
+  } else if (Array.isArray(options.repetitionKeys)) {
+    // Backward compatibility for callers using the former key-only API.
+    for (const key of options.repetitionKeys) {
+      if (typeof key === 'string') repetitionCounts.set(key, 1);
+    }
+  }
+  pathCounts = new Map();
   nodeCount = 0;
   aborted = false;
   abortable = false;
