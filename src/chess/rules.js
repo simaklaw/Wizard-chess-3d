@@ -424,7 +424,7 @@ export function fenToState(fen) {
     let c = 0;
     if (/\d{2}/.test(rows[i])) throw new Error(`Invalid FEN: adjacent empty-square counts in rank "${rows[i]}"`);
     for (const ch of rows[i]) {
-      if (/[1-8]/.test(ch)) {
+      if (/[1-9]/.test(ch)) {
         c += Number(ch);
         if (c > 8) throw new Error(`Invalid FEN: rank "${rows[i]}" exceeds 8 files`);
         continue;
