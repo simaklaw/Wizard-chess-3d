@@ -43,10 +43,15 @@ function tokenizeNotation(notationText) {
     .replace(/;[^\n]*/g, ' ')
     .replace(/\$\d+/g, ' ');
 
-  return stripVariations(cleaned)
-    .split(/\s+/)
-    .map((t) => t.replace(/^\d+\.+/g, '').trim())
-    .filter((t) => t && !RESULT_PATTERN.test(t) && !/^\d+\.?$/.test(t));
+  const tokens = stripVariations(cleaned)
+    .split(/\\s+/)
+    .map((t) => t.replace(/^\\d+\\.+/g, '').trim())
+    .filter((t) => t && !/^\\d+\\.?$/.test(t));
+
+  // A PGN result terminates this game. Do not parse a following game's moves
+  // as if they continued the current position.
+  const resultIndex = tokens.findIndex((token) => RESULT_PATTERN.test(token));
+  return resultIndex === -1 ? tokens : tokens.slice(0, resultIndex);
 }
 
 function findCastlingMove(moves, rawTok) {
