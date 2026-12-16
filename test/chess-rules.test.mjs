@@ -302,3 +302,21 @@ test('FEN accepts structurally valid en passant targets for either side', () => 
   const afterWhiteDouble = fenToState('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 2');
   assert.deepEqual(afterWhiteDouble.ep, { r: 5, c: 4 });
 });
+
+test('FEN: castling rights require the king and matching rook on their home squares', () => {
+  assert.throws(
+    () => fenToState('4k3/8/8/8/8/8/8/4K3 w K - 0 1'),
+    /castling right on file h requires a rook/,
+  );
+  assert.throws(
+    () => fenToState('4k3/8/8/8/8/8/8/R7 w KQ - 0 1'),
+    /white castling rights require the king on its home rank/,
+  );
+  assert.throws(
+    () => fenToState('4k3/8/8/8/8/8/8/4K2r w K - 0 1'),
+    /castling right on file h requires a rook/,
+  );
+  // Chess960 Shredder-FEN rights remain valid when the king is not on e-file.
+  assert.doesNotThrow(() => fenToState('rkrnnbqb/pppppppp/8/8/8/8/PPPPPPPP/RKRNNBQB w AaCc - 0 1'));
+});
+
