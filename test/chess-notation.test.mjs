@@ -182,3 +182,14 @@ test('stops parsing at the PGN result marker before a following game', () => {
   assert.equal(moves.length, 2, 'moves after the first game result must be ignored');
   assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5']);
 });
+
+
+test('does not parse past an unmatched PGN variation delimiter', () => {
+  const unclosed = parseNotationToMoves('1. e4 e5 (1... c5 2. Nf3');
+  assert.deepEqual(unclosed.map((move) => move.san), ['e4', 'e5'],
+    'an unclosed variation must not leak its moves into the main line');
+
+  const strayClose = parseNotationToMoves('1. e4 e5 ) 2. d4 d5');
+  assert.deepEqual(strayClose.map((move) => move.san), ['e4', 'e5'],
+    'a stray closing delimiter must stop parsing the malformed tail');
+});
