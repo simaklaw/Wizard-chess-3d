@@ -333,7 +333,7 @@ test('FEN: castling rights require the king and matching rook on their home squa
     /castling right on file h requires a rook/,
   );
   assert.throws(
-    () => fenToState('4k3/8/8/8/8/8/8/R7 w KQ - 0 1'),
+    () => fenToState('4k3/8/8/8/8/8/4K3/R7 w KQ - 0 1'),
     /white castling rights require the king on its home rank/,
   );
   assert.throws(
