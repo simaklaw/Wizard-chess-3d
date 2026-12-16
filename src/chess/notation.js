@@ -99,14 +99,28 @@ function findSanMove(state, moves, rawTok) {
   if (!destMatch) return null;
   const toC = destMatch[1].charCodeAt(0) - 97;
   const toR = 8 - parseInt(destMatch[2], 10);
-  const requiresCapture = rest.includes('x');
-  const prefix = rest.slice(0, rest.length - 2).replace(/x/g, '');
+  const rawPrefix = rest.slice(0, rest.length - 2);
+  const captureMarkers = (rawPrefix.match(/x/g) || []).length;
+  if (captureMarkers > 1 || (captureMarkers === 1 && !rawPrefix.endsWith('x'))) return null;
+  const requiresCapture = captureMarkers === 1;
+  const prefix = requiresCapture ? rawPrefix.slice(0, -1) : rawPrefix;
+
+  // Enforce SAN grammar instead of silently accepting repeated or reordered
+  // disambiguation characters. Pawns use a source file only on captures;
+  // pieces may use file, rank, or file+rank (in that order).
+  if (pieceType === 'p') {
+    if (requiresCapture ? !/^[a-h]$/.test(prefix) : prefix !== '') return null;
+  } else if (!/^(?:[a-h][1-8]?|[1-8])?$/.test(prefix)) {
+    return null;
+  }
 
   let disambigC = null;
   let disambigR = null;
-  for (const ch of prefix) {
-    if (ch >= 'a' && ch <= 'h') disambigC = ch.charCodeAt(0) - 97;
-    else if (ch >= '1' && ch <= '8') disambigR = 8 - parseInt(ch, 10);
+  if (prefix.length) {
+    if (/[a-h]/.test(prefix[0])) disambigC = prefix.charCodeAt(0) - 97;
+    if (/[1-8]/.test(prefix[prefix.length - 1])) {
+      disambigR = 8 - parseInt(prefix[prefix.length - 1], 10);
+    }
   }
 
   const candidates = [];
