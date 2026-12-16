@@ -479,8 +479,14 @@ export function fenToState(fen) {
     }
     ep = { r, c };
   }
-  const halfmove = parts[4] === undefined ? 0 : Number(parts[4]);
-  const fullmove = parts[5] === undefined ? 1 : Number(parts[5]);
+  const halfmoveText = parts[4] === undefined ? '0' : parts[4];
+  const fullmoveText = parts[5] === undefined ? '1' : parts[5];
+  // FEN counters are decimal digit fields; reject JavaScript-only numeric forms
+  // such as signs, decimals and exponent notation before converting them.
+  if (!/^\\d+$/.test(halfmoveText)) throw new Error('Invalid FEN: bad halfmove clock');
+  if (!/^\\d+$/.test(fullmoveText)) throw new Error('Invalid FEN: bad fullmove number');
+  const halfmove = Number(halfmoveText);
+  const fullmove = Number(fullmoveText);
   if (!Number.isSafeInteger(halfmove) || halfmove < 0) throw new Error('Invalid FEN: bad halfmove clock');
   if (!Number.isSafeInteger(fullmove) || fullmove < 1) throw new Error('Invalid FEN: bad fullmove number');
   return { board, turn: parts[1], castling, ep, halfmove, fullmove };
