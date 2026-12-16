@@ -971,6 +971,13 @@ export function initWizardChess() {
 
     const boardGroup = new THREE.Group();
     scene.add(boardGroup);
+    const boardCoordinateGroup = new THREE.Group();
+    boardGroup.add(boardCoordinateGroup);
+    let boardNotationStyle = 'gothic';
+    try {
+      const savedNotation = localStorage.getItem('wizardChess_boardNotation');
+      if (savedNotation === 'standard' || savedNotation === 'gothic') boardNotationStyle = savedNotation;
+    } catch (e) {}
     const squareHighlightsGroup = new THREE.Group();
     scene.add(squareHighlightsGroup);
     const lastMoveHighlightsGroup = new THREE.Group();
@@ -1211,6 +1218,54 @@ export function initWizardChess() {
       return currentBoardStoneLook;
     }
 
+    function buildBoardCoordinateLabels() {
+      while (boardCoordinateGroup.children.length) {
+        const old = boardCoordinateGroup.children[0];
+        boardCoordinateGroup.remove(old);
+        if (old.material?.map) old.material.map.dispose();
+        old.material?.dispose();
+      }
+      const files = boardNotationStyle === 'gothic'
+        ? ['𝔞', '𝔟', '𝔠', '𝔡', '𝔢', '𝔣', '𝔤', '𝔥']
+        : ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+      const makeLabel = (label, x, z) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, 128, 128);
+        ctx.font = boardNotationStyle === 'gothic' ? 'bold 78px Georgia, serif' : '600 68px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = boardNotationStyle === 'gothic' ? '#d4b978' : '#e7e5df';
+        ctx.shadowColor = '#080a0f';
+        ctx.shadowBlur = 7;
+        ctx.fillText(label, 64, 66);
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+        const sprite = new THREE.Sprite(material);
+        sprite.position.set(x, BOARD_SURFACE_Y + 0.035, z);
+        sprite.scale.set(0.13, 0.13, 1);
+        sprite.renderOrder = 20;
+        boardCoordinateGroup.add(sprite);
+      };
+      for (let i = 0; i < 8; i++) {
+        const filePos = boardToWorld(7, i);
+        const rankPos = boardToWorld(i, 0);
+        makeLabel(files[i], filePos.x, 1.48);
+        makeLabel(String(8 - i), -1.48, rankPos.z);
+      }
+    }
+
+    function setBoardNotationStyle(style) {
+      if (style !== 'gothic' && style !== 'standard') return boardNotationStyle;
+      boardNotationStyle = style;
+      try { localStorage.setItem('wizardChess_boardNotation', style); } catch (e) {}
+      buildBoardCoordinateLabels();
+      return boardNotationStyle;
+    }
+
     function buildChessBoardGrid() {
       const tileH = 0.036;
       const sqGeo = new THREE.BoxGeometry(BOARD_SQ_SIZE * 0.985, tileH, BOARD_SQ_SIZE * 0.985);
@@ -1231,6 +1286,8 @@ export function initWizardChess() {
           boardSquareMeshes.push(sqMesh);
         }
       }
+
+      buildBoardCoordinateLabels();
 
       // Sculpted Golden Border Frame around the 8x8 tiles on top of the Obsidian Altar
       const halfB = 4.0 * BOARD_SQ_SIZE;
@@ -1841,7 +1898,8 @@ export function initWizardChess() {
     // Mode & Player Configuration
     let gameMode = 'single'; // 'single' | 'multi'
     let playerColor = 'w';   // 'w' | 'b' | 'spectator'
-    let promotionPreference = 'queen'; // 'queen' | 'rook' | 'knight' | 'bishop' (UI setting)
+    let promotionPreference = 'queen'; // fallback preference for scripted/imported moves
+    let pendingPromotionMove = null;
     const PROMO_CORE_CHAR = { queen: 'q', rook: 'r', bishop: 'b', knight: 'n' };
     const PROMO_CORE_TO_TYPE = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
     let aiAutoPlay = true;
@@ -1905,11 +1963,22 @@ export function initWizardChess() {
       const tpl = pieceTemplates[`${type}_${color}`];
       let root;
       let mixer = null;
+      let sculptMat = null;
       const actions = {};
 
       if (tpl && tpl.scene) {
         root = SkeletonUtils.clone(tpl.scene);
         const primaryMat = color === 'w' ? whitePieceMat : blackPieceMat;
+        const pieceTints = {
+          pawn: 0xaaa79f,
+          rook: 0x8795a4,
+          knight: 0x9b8a78,
+          bishop: 0x8d9a83,
+          queen: 0xb49b75,
+          king: 0x9c8799
+        };
+        sculptMat = primaryMat.clone();
+        sculptMat.color.lerp(new THREE.Color(pieceTints[type] || 0xffffff), 0.20);
         root.traverse((child) => {
           const nm = child.name || '';
           if (nm.includes('Icosphere') || nm.includes('glTF_not_exported')) {
@@ -1923,7 +1992,7 @@ export function initWizardChess() {
             } else if (mName.includes('Steel')) {
               child.material = forgedSteelMat;
             } else {
-              child.material = primaryMat;
+              child.material = sculptMat;
             }
             child.castShadow = true;
             child.receiveShadow = true;
@@ -1958,6 +2027,7 @@ export function initWizardChess() {
         mixer,
         actions,
         currentAction: null,
+        primaryMaterial: tpl && tpl.scene ? sculptMat : null,
         hasMoved: false
       };
 
@@ -2017,13 +2087,25 @@ export function initWizardChess() {
     }
 
     function clearAllPieces() {
+      const disposedMaterials = new Set();
+      const removePiece = (piece) => {
+        if (!piece) return;
+        if (piece.mesh) scene.remove(piece.mesh);
+        if (piece.primaryMaterial && !disposedMaterials.has(piece.primaryMaterial)) {
+          disposedMaterials.add(piece.primaryMaterial);
+          piece.primaryMaterial.dispose();
+        }
+      };
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
-          if (boardState[r][c] && boardState[r][c].mesh) {
-            scene.remove(boardState[r][c].mesh);
-          }
+          removePiece(boardState[r][c]);
           boardState[r][c] = null;
         }
+      }
+      // A fallen king is intentionally no longer in boardState; still release its
+      // detached scene object and per-piece material when a new game starts.
+      if (typeof checkmateState !== 'undefined' && checkmateState.replay) {
+        removePiece(checkmateState.replay.kingPiece);
       }
       activeMixers.length = 0;
       clearAllArcaneEffects();
@@ -2043,7 +2125,9 @@ export function initWizardChess() {
       defeatedColor: null,
       winnerColor: null,
       kingFallAngleDeg: 0,
-      phase: 'none'
+      phase: 'none',
+      replay: null,
+      tween: null
     };
 
     function clearCheckmateSequence() {
@@ -2053,6 +2137,8 @@ export function initWizardChess() {
       checkmateState.winnerColor = null;
       checkmateState.kingFallAngleDeg = 0;
       checkmateState.phase = 'none';
+      checkmateState.replay = null;
+      checkmateState.tween = null;
       const overlay = document.getElementById('checkmate-overlay');
       if (overlay) {
         overlay.classList.remove('visible');
@@ -2173,7 +2259,6 @@ export function initWizardChess() {
       orbitControls.enabled = true;
       orbitControls.update();
 
-      clearAllPieces();
       clearSquareHighlights();
       selectedSquare = null;
       validMoves = [];
@@ -2957,6 +3042,7 @@ export function initWizardChess() {
       }
       preMoveHighlightTask = null;
       activeMoveTweens.length = 0;
+      clearAllPieces();
       clearCheckmateSequence();
       clearCheckLaserBeams();
       resetChessClocks();
@@ -4218,6 +4304,14 @@ export function initWizardChess() {
         return false;
       }
 
+      // Human promotion is a choice made at the moment the pawn reaches the last
+      // rank. AI/scripted/imported moves may carry an explicit promotion already.
+      if (piece.type === 'pawn' && (toR === 0 || toR === 7) && !options.promotion && !options.fromScript) {
+        pendingPromotionMove = { fromR, fromC, toR, toC, options: { ...options } };
+        emitEngineEvent('promotionRequested', { color: piece.color });
+        return true;
+      }
+
       if (preMoveHighlightTask) {
         preMoveHighlightTask = null;
       }
@@ -4642,6 +4736,7 @@ export function initWizardChess() {
         // Pawn Promotion (piece type from options.promotion or the UI preference)
         if (piece.type === 'pawn' && (toR === 0 || toR === 7)) {
           scene.remove(piece.mesh);
+          if (piece.primaryMaterial) piece.primaryMaterial.dispose();
           const promoType = options.promotion || promotionPreference;
           const promoted = instantiatePiece(promoType, piece.color, toR, toC);
           promoted.hasMoved = true;
@@ -5630,6 +5725,32 @@ export function initWizardChess() {
     function triggerCheckmateSequence(defeatedColor = currentTurn, winnerColor = null) {
       const actualWinner = winnerColor || (defeatedColor === 'w' ? 'b' : 'w');
 
+      // Restore the exact pre-animation board and transforms before replaying.
+      // The first choreography moves the victor onto the King's square and removes
+      // the King from boardState; without this snapshot a second run cannot find it.
+      const replayData = checkmateState.replay;
+      if (replayData) {
+        const priorTweenIndex = activeMoveTweens.indexOf(checkmateState.tween);
+        if (priorTweenIndex >= 0) activeMoveTweens.splice(priorTweenIndex, 1);
+        checkmateState.tween = null;
+        const saved = replayData;
+        boardState[saved.kingR][saved.kingC] = saved.kingPiece;
+        if (saved.attackerPiece && saved.attackerFromR != null && saved.attackerFromC != null) {
+          boardState[saved.attackerFromR][saved.attackerFromC] = saved.attackerPiece;
+          saved.attackerPiece.r = saved.attackerFromR;
+          saved.attackerPiece.c = saved.attackerFromC;
+          saved.attackerPiece.mesh.position.copy(saved.attackerStartPos);
+          saved.attackerPiece.mesh.rotation.set(0, saved.attackerYaw, 0);
+          playPieceClip(saved.attackerPiece, 'Idle', true, 0.12);
+        }
+        saved.kingPiece.mesh.position.copy(saved.kingHomePos);
+        saved.kingPiece.mesh.rotation.set(0, defeatedColor === 'w' ? Math.PI : 0, 0);
+        saved.kingPiece.mesh.quaternion.identity();
+        if (saved.kingPiece.mixer) saved.kingPiece.mixer.stopAllAction();
+        playPieceClip(saved.kingPiece, 'Idle', true, 0.12);
+        clearSquareHighlights();
+      }
+
       // Find the defeated King on the board
       let kingPiece = null;
       let kingR = -1;
@@ -5660,7 +5781,10 @@ export function initWizardChess() {
       // Find the checkmating victor piece so the King falls away and the victor strides in to occupy his square
       let attackerPiece = null;
       let attackerStartPos = null;
-      if (moveHistory.length > 0) {
+      if (replayData) {
+        attackerPiece = replayData.attackerPiece;
+        attackerStartPos = replayData.attackerStartPos ? replayData.attackerStartPos.clone() : null;
+      } else if (moveHistory.length > 0) {
         const lastMv = moveHistory[moveHistory.length - 1].move;
         if (lastMv) {
           attackerPiece = boardState[lastMv.toR]?.[lastMv.toC];
@@ -5690,6 +5814,22 @@ export function initWizardChess() {
       }
 
       const homePos = boardToWorld(kingR, kingC);
+      if (!replayData) {
+        const lastMove = moveHistory[moveHistory.length - 1]?.move || null;
+        const attackerFromR = lastMove ? lastMove.fromR : null;
+        const attackerFromC = lastMove ? lastMove.fromC : null;
+        checkmateState.replay = {
+          kingPiece,
+          kingR,
+          kingC,
+          kingHomePos: homePos.clone(),
+          attackerPiece,
+          attackerFromR,
+          attackerFromC,
+          attackerStartPos: attackerStartPos ? attackerStartPos.clone() : null,
+          attackerYaw: attackerPiece?.mesh?.rotation.y || 0
+        };
+      }
       const forwardDirZ = defeatedColor === 'b' ? 1 : -1;
 
       // Evaluate 16 candidate fall directions around the King to pick the clearest open path on the board
@@ -5920,6 +6060,7 @@ export function initWizardChess() {
       }
 
       activeMoveTweens.push(stepKingFall);
+      checkmateState.tween = stepKingFall;
       return true;
     }
 
@@ -6647,6 +6788,8 @@ export function initWizardChess() {
       getActiveKingThreatAura: () => activeKingThreatAura,
       setBoardStoneTexture: applyBoardStoneTexture,
       getBoardStoneTexture: () => currentBoardStoneLook,
+      setBoardNotationStyle,
+      getBoardNotationStyle: () => boardNotationStyle,
       setPromotionPiece: (type) => {
         if (['queen', 'rook', 'knight', 'bishop'].includes(type)) {
           promotionPreference = type;
@@ -6654,6 +6797,19 @@ export function initWizardChess() {
         return promotionPreference;
       },
       getPromotionPiece: () => promotionPreference,
+      choosePromotion: (type) => {
+        if (!['queen', 'rook', 'bishop', 'knight'].includes(type) || !pendingPromotionMove) return false;
+        const pending = pendingPromotionMove;
+        pendingPromotionMove = null;
+        return executeChessMove(pending.fromR, pending.fromC, pending.toR, pending.toC, { ...pending.options, promotion: type });
+      },
+      cancelPromotion: () => {
+        pendingPromotionMove = null;
+        selectedSquare = null;
+        validMoves = [];
+        clearSquareHighlights();
+        return true;
+      },
       saveGameToStorage,
       restoreSavedGame,
       clearSavedGame,

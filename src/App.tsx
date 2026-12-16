@@ -83,6 +83,13 @@ export default function App() {
       return 'obsidian';
     }
   });
+  const [boardNotationStyle, setBoardNotationStyle] = useState<'gothic' | 'standard'>(() => {
+    try {
+      return localStorage.getItem('wizardChess_boardNotation') === 'standard' ? 'standard' : 'gothic';
+    } catch (e) {
+      return 'gothic';
+    }
+  });
 
   const [drawerTab, setDrawerTab] = useState<'game' | 'board' | 'camera' | 'audio'>('game');
   const [timeControl, setTimeControl] = useState<string>('rapid_10_0');
@@ -95,6 +102,7 @@ export default function App() {
       return 'queen';
     }
   });
+  const [promotionRequest, setPromotionRequest] = useState<'w' | 'b' | null>(null);
 
   const t = getTranslations(lang);
 
@@ -118,6 +126,9 @@ export default function App() {
         }
         if (active && api?.getBoardStoneTexture) {
           setBoardStone(api.getBoardStoneTexture());
+        }
+        if (active && api?.getBoardNotationStyle) {
+          setBoardNotationStyle(api.getBoardNotationStyle());
         }
         if (active && api?.setPromotionPiece) {
           api.setPromotionPiece(promotionPiece as 'queen' | 'rook' | 'knight' | 'bishop');
@@ -216,6 +227,10 @@ export default function App() {
     return onEngineEvent('previewChanged', (payload) => {
       setPreviewPly(payload.previewingPly ?? null);
     });
+  }, []);
+
+  useEffect(() => {
+    return onEngineEvent('promotionRequested', (payload) => setPromotionRequest(payload.color));
   }, []);
 
   useEffect(() => {
@@ -421,6 +436,12 @@ export default function App() {
     wizardChessRef.current?.setBoardStoneTexture?.(styleId);
   };
 
+  const handleSetBoardNotationStyle = (style: 'gothic' | 'standard') => {
+    setBoardNotationStyle(style);
+    try { localStorage.setItem('wizardChess_boardNotation', style); } catch (e) {}
+    wizardChessRef.current?.setBoardNotationStyle?.(style);
+  };
+
   const handleSetTimeControl = (val: string) => {
     setTimeControl(val);
     wizardChessRef.current?.setTimeControl?.(val);
@@ -440,6 +461,10 @@ export default function App() {
     setPromotionPiece(val);
     try { localStorage.setItem('wizardChess_promotion', val); } catch (e) {}
     wizardChessRef.current?.setPromotionPiece?.(val as 'queen' | 'rook' | 'knight' | 'bishop');
+  };
+
+  const handleChoosePromotion = (type: 'queen' | 'rook' | 'bishop' | 'knight') => {
+    if (wizardChessRef.current?.choosePromotion?.(type)) setPromotionRequest(null);
   };
 
   const handleToggleTheme = () => {
@@ -1349,6 +1374,20 @@ export default function App() {
           >
             <div className="drawer-section">
               <div className="drawer-section-header">
+                <span className="drawer-section-icon" aria-hidden="true"><Icon name="list" /></span>
+                <span className="drawer-section-title">{t.notationStyle}</span>
+              </div>
+              <div className="menu-segments-row" role="radiogroup" aria-label={t.notationStyle} onKeyDown={handleRovingKeys}>
+                <button type="button" role="radio" aria-checked={boardNotationStyle === 'gothic'} className={`menu-segment-btn ${boardNotationStyle === 'gothic' ? 'active' : ''}`} onClick={() => handleSetBoardNotationStyle('gothic')}>
+                  <span className="segment-icon" aria-hidden="true">𝔞</span><span>{t.notationGothic}</span>
+                </button>
+                <button type="button" role="radio" aria-checked={boardNotationStyle === 'standard'} className={`menu-segment-btn ${boardNotationStyle === 'standard' ? 'active' : ''}`} onClick={() => handleSetBoardNotationStyle('standard')}>
+                  <span className="segment-icon" aria-hidden="true">a1</span><span>{t.notationStandard}</span>
+                </button>
+              </div>
+            </div>
+            <div className="drawer-section">
+              <div className="drawer-section-header">
                 <span className="drawer-section-icon" aria-hidden="true"><Icon name="hall" /></span>
                 <span className="drawer-section-title">{t.boardTextureLabel}</span>
               </div>
@@ -1655,6 +1694,27 @@ export default function App() {
         <div className="captured-pill" id="captured-tray"></div>
       </div>
 
+      {promotionRequest && (
+        <div className="promotion-overlay" role="dialog" aria-modal="true" aria-labelledby="promotion-title">
+          <div className="promotion-dialog">
+            <div className="promotion-kicker">{t.promotionLabel}</div>
+            <div className="promotion-title" id="promotion-title">{t.promotionChoosePrompt}</div>
+            <div className="promotion-options">
+              {([
+                { id: 'queen', glyph: promotionRequest === 'w' ? '♕' : '♛', label: t.promoQueen },
+                { id: 'rook', glyph: promotionRequest === 'w' ? '♖' : '♜', label: t.promoRook },
+                { id: 'bishop', glyph: promotionRequest === 'w' ? '♗' : '♝', label: t.promoBishop },
+                { id: 'knight', glyph: promotionRequest === 'w' ? '♘' : '♞', label: t.promoKnight }
+              ] as const).map((choice) => (
+                <button key={choice.id} type="button" className="promotion-choice" onClick={() => handleChoosePromotion(choice.id)}>
+                  <span className="promotion-choice-glyph" aria-hidden="true">{choice.glyph}</span>
+                  <span>{choice.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       <div id="checkmate-overlay" role="alertdialog" aria-modal="true" aria-labelledby="checkmate-title" aria-describedby="checkmate-subtitle">
         <div className="checkmate-banner">
           <div className="checkmate-ornament">{t.checkmateBannerOrnament}</div>

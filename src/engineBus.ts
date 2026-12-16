@@ -37,6 +37,8 @@ export interface EngineEventMap {
   };
   /** The 3D engine cannot run (no WebGL) or lost its GPU context: show a recoverable error. */
   engineError: { kind: 'init' | 'contextLost'; message?: string };
+  /** A human pawn reached its last rank and needs an explicit promotion choice. */
+  promotionRequested: { color: 'w' | 'b' };
   /** A game reached its final state (single finish per game, from the engine). */
   gameEnded: {
     result: 'win' | 'loss' | 'draw';
@@ -113,8 +115,12 @@ export interface WizardChessApi {
   setVariant(variant: string, layoutIdx?: number): void;
   setBoardStoneTexture(styleId: string): string;
   getBoardStoneTexture(): string;
+  setBoardNotationStyle(style: 'gothic' | 'standard'): 'gothic' | 'standard';
+  getBoardNotationStyle(): 'gothic' | 'standard';
   setPromotionPiece(type: 'queen' | 'rook' | 'knight' | 'bishop'): 'queen' | 'rook' | 'knight' | 'bishop';
   getPromotionPiece(): 'queen' | 'rook' | 'knight' | 'bishop';
+  choosePromotion(type: 'queen' | 'rook' | 'knight' | 'bishop'): boolean;
+  cancelPromotion(): boolean;
   toggleSound(): boolean;
   isSoundEnabled(): boolean;
   /** Master volume 0..1 (procedural audio engine). */

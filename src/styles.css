@@ -1712,3 +1712,77 @@ html.js body.cinematic-ui-hidden .history-preview-banner {
     min-height: 44px;
   }
 }
+
+
+/* In-move pawn promotion chooser */
+.promotion-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  display: grid;
+  place-items: center;
+  padding: var(--space-lg);
+  background: rgba(5, 7, 12, 0.78);
+  backdrop-filter: blur(8px);
+}
+.promotion-dialog {
+  width: min(520px, 100%);
+  padding: clamp(20px, 5vw, 32px);
+  background: var(--color-paper);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-card);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.48);
+}
+.promotion-kicker {
+  color: var(--color-accent);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.promotion-title {
+  margin-top: var(--space-sm);
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 4vw, 2rem);
+  line-height: 1.15;
+}
+.promotion-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-sm);
+  margin-top: var(--space-lg);
+}
+.promotion-choice {
+  display: flex;
+  min-width: 0;
+  min-height: 92px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 4px;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+.promotion-choice:hover,
+.promotion-choice:focus-visible {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  outline: none;
+}
+.promotion-choice-glyph {
+  font-family: Georgia, serif;
+  font-size: 2.8rem;
+  line-height: 1;
+}
+@media (max-width: 420px) {
+  .promotion-options { gap: 6px; }
+  .promotion-choice { min-height: 82px; font-size: 0.72rem; }
+  .promotion-choice-glyph { font-size: 2.35rem; }
+}
