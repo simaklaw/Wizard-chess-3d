@@ -113,6 +113,8 @@ export interface WizardChessApi {
   setVariant(variant: string, layoutIdx?: number): void;
   setBoardStoneTexture(styleId: string): string;
   getBoardStoneTexture(): string;
+  setBoardNotationStyle(style: 'gothic' | 'standard'): 'gothic' | 'standard';
+  getBoardNotationStyle(): 'gothic' | 'standard';
   setPromotionPiece(type: 'queen' | 'rook' | 'knight' | 'bishop'): 'queen' | 'rook' | 'knight' | 'bishop';
   getPromotionPiece(): 'queen' | 'rook' | 'knight' | 'bishop';
   toggleSound(): boolean;
