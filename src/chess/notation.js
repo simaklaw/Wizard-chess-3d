@@ -200,7 +200,7 @@ function startingFenFromPgn(notationText, options) {
   }
   if (fen) throw new Error('Invalid PGN: FEN tag requires SetUp "1"');
   if (setup !== null && setup !== '0') {
-    throw new Error(\`Invalid PGN: unsupported SetUp value "\${setup}"\`);
+    throw new Error('Invalid PGN: unsupported SetUp value "' + setup + '" ');
   }
   return null;
 }
