@@ -44,9 +44,9 @@ function tokenizeNotation(notationText) {
     .replace(/\$\d+/g, ' ');
 
   const tokens = stripVariations(cleaned)
-    .split(/\\s+/)
-    .map((t) => t.replace(/^\\d+\\.+/g, '').trim())
-    .filter((t) => t && !/^\\d+\\.?$/.test(t));
+    .split(/\s+/)
+    .map((t) => t.replace(/^\d+\.+/g, '').trim())
+    .filter((t) => t && !/^\d+\.?$/.test(t));
 
   // A PGN result terminates this game. Do not parse a following game's moves
   // as if they continued the current position.
