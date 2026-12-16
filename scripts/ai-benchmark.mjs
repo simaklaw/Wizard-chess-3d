@@ -50,6 +50,23 @@ const cases = [
       toUci(candidate) === toUci(move)),
     requirement: 'return a legal opening move',
   },
+  {
+    name: 'quiet-check-evasion',
+    fen: 'k7/8/8/8/8/2b5/8/R3K3 w - - 0 1',
+    depth: 2,
+    expected: (state, move) => !isKingInCheck(makeMove(state, move), 'w'),
+    requirement: 'escape check using a legal evasion, including quiet moves',
+  },
+  {
+    name: 'mate-at-fifty-move-boundary',
+    fen: '6k1/5ppp/8/8/8/8/8/R3K3 w - - 99 1',
+    depth: 1,
+    expected: (state, move) => {
+      const next = makeMove(state, move);
+      return isKingInCheck(next, next.turn) && legalMoves(next).length === 0;
+    },
+    requirement: 'deliver checkmate rather than score a fifty-move draw',
+  },
 ];
 
 const results = cases.map((entry) => {
@@ -76,7 +93,7 @@ const results = cases.map((entry) => {
 });
 
 const report = {
-  benchmark: 'wizard-chess-ai-smoke-v1',
+  benchmark: 'wizard-chess-ai-regression-v2',
   ratingClaim: false,
   note: 'Tactical regression suite only; not an Elo estimate or engine-strength rating.',
   cases: results,
