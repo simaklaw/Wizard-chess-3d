@@ -174,3 +174,11 @@ test('ignores PGN escape lines without treating their contents as moves', () => 
   assert.equal(moves.length, 4);
   assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5', 'Nf3', 'Nc6']);
 });
+
+
+test('stops parsing at the PGN result marker before a following game', () => {
+  const pgn = '1. e4 e5 1-0 1. d4 d5';
+  const moves = parseNotationToMoves(pgn);
+  assert.equal(moves.length, 2, 'moves after the first game result must be ignored');
+  assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5']);
+});
