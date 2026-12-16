@@ -109,20 +109,24 @@ function findSanMove(state, moves, rawTok) {
     else if (ch >= '1' && ch <= '8') disambigR = 8 - parseInt(ch, 10);
   }
 
+  const candidates = [];
   for (const m of moves) {
     if (m.to.r !== toR || m.to.c !== toC) continue;
     // An explicit "=N" must match the promotion piece; without "=" the move
     // is accepted only as the default queen promotion (or a non-promotion).
     if (m.promotion && m.promotion !== (promotion || 'q')) continue;
     if (!m.promotion && promotion) continue;
-    if (requiresCapture && !(m.capture || m.isEnPassant)) continue;
+    // SAN's capture marker is mandatory exactly when the legal move captures.
+    if (requiresCapture !== Boolean(m.capture || m.isEnPassant)) continue;
     if (disambigC !== null && m.from.c !== disambigC) continue;
     if (disambigR !== null && m.from.r !== disambigR) continue;
     const mover = state.board[m.from.r][m.from.c];
     if (!mover || mover.type !== pieceType) continue;
-    return m;
+    candidates.push(m);
   }
-  return null;
+  // SAN must identify one legal move. Never silently choose the first of
+  // several same-piece moves to the same destination.
+  return candidates.length === 1 ? candidates[0] : null;
 }
 
 /**
