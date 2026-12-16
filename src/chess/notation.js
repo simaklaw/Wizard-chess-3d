@@ -167,8 +167,8 @@ function findSanMove(state, moves, rawTok) {
 function startingFenFromPgn(notationText, options) {
   if (options.fen) return options.fen;
   const source = String(notationText || '');
-  const setupTags = [...source.matchAll(/^[ \\t]*\\[SetUp[ \\t]+"([^"]+)"\\][ \\t]*$/gm)];
-  const fenTags = [...source.matchAll(/^[ \\t]*\\[FEN[ \\t]+"([^"]+)"\\][ \\t]*$/gm)];
+  const setupTags = [...source.matchAll(/^[ \t]*\[SetUp[ \t]+"([^"]+)"\][ \t]*$/gm)];
+  const fenTags = [...source.matchAll(/^[ \t]*\[FEN[ \t]+"([^"]+)"\][ \t]*$/gm)];
   if (setupTags.length > 1 || fenTags.length > 1) {
     throw new Error('Invalid PGN: duplicate SetUp or FEN tag');
   }
