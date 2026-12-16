@@ -131,3 +131,15 @@ test('validates SAN check and checkmate suffixes against the resulting position'
   assert.equal(mateMoves.length, 4, 'a correctly marked checkmate must be accepted');
   assert.equal(mateMoves[3].san, 'Qh4#');
 });
+
+
+test('rejects malformed SAN disambiguation and repeated capture markers', () => {
+  const knights = '4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1';
+  assert.equal(parseNotationToMoves('Nbbd2', { fen: knights }).length, 0, 'repeated file is invalid');
+  assert.equal(parseNotationToMoves('N1bd2', { fen: knights }).length, 0, 'rank-before-file is invalid');
+  assert.equal(parseNotationToMoves('Nbd2', { fen: knights }).length, 1, 'valid file disambiguation remains accepted');
+
+  const pawns = '4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1';
+  assert.equal(parseNotationToMoves('exxd5', { fen: pawns }).length, 0, 'duplicate capture marker is invalid');
+  assert.equal(parseNotationToMoves('exd5', { fen: pawns }).length, 1, 'valid pawn capture remains accepted');
+});
