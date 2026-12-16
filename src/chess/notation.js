@@ -112,9 +112,8 @@ function findSanMove(state, moves, rawTok) {
   const candidates = [];
   for (const m of moves) {
     if (m.to.r !== toR || m.to.c !== toC) continue;
-    // An explicit "=N" must match the promotion piece; without "=" the move
-    // is accepted only as the default queen promotion (or a non-promotion).
-    if (m.promotion && m.promotion !== (promotion || 'q')) continue;
+    // SAN promotion must explicitly name the promoted piece (e.g. e8=Q).
+    if (m.promotion && (!promotion || m.promotion !== promotion)) continue;
     if (!m.promotion && promotion) continue;
     // SAN's capture marker is mandatory exactly when the legal move captures.
     if (requiresCapture !== Boolean(m.capture || m.isEnPassant)) continue;
