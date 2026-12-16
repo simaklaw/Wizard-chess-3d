@@ -1374,7 +1374,7 @@ export default function App() {
           >
             <div className="drawer-section">
               <div className="drawer-section-header">
-                <span className="drawer-section-icon" aria-hidden="true"><Icon name="grid-3x3" /></span>
+                <span className="drawer-section-icon" aria-hidden="true"><Icon name="list" /></span>
                 <span className="drawer-section-title">{t.notationStyle}</span>
               </div>
               <div className="menu-segments-row" role="radiogroup" aria-label={t.notationStyle} onKeyDown={handleRovingKeys}>
