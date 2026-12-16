@@ -147,6 +147,28 @@ function findSanMove(state, moves, rawTok) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
+/** Reads the PGN SetUp/FEN tags, preserving explicit caller override. */
+function startingFenFromPgn(notationText, options) {
+  if (options.fen) return options.fen;
+  const source = String(notationText || '');
+  const setupTags = [...source.matchAll(/^[ \t]*\[SetUp[ \t]+"([^"]+)"\][ \t]*$/gm)];
+  const fenTags = [...source.matchAll(/^[ \t]*\[FEN[ \t]+"([^"]+)"\][ \t]*$/gm)];
+  if (setupTags.length > 1 || fenTags.length > 1) {
+    throw new Error('Invalid PGN: duplicate SetUp or FEN tag');
+  }
+  const setup = setupTags[0]?.[1] ?? null;
+  const fen = fenTags[0]?.[1] ?? null;
+  if (setup === '1') {
+    if (!fen) throw new Error('Invalid PGN: SetUp "1" requires a FEN tag');
+    return fen;
+  }
+  if (fen) throw new Error('Invalid PGN: FEN tag requires SetUp "1"');
+  if (setup !== null && setup !== '0') {
+    throw new Error(`Invalid PGN: unsupported SetUp value "${setup}"`);
+  }
+  return null;
+}
+
 /**
  * Parses PGN/SAN/UCI notation into engine-format moves.
  * Parsing stops at the first token that is not a legal move in the
@@ -159,7 +181,8 @@ function findSanMove(state, moves, rawTok) {
  */
 export function parseNotationToMoves(notationText, options = {}) {
   const tokens = tokenizeNotation(notationText);
-  let state = options.fen ? fenToState(options.fen) : createInitialState();
+  const startingFen = startingFenFromPgn(notationText, options);
+  let state = startingFen ? fenToState(startingFen) : createInitialState();
 
   const parsedMoves = [];
   for (const rawTok of tokens) {
