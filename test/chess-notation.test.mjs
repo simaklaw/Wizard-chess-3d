@@ -201,3 +201,58 @@ test('ignores standalone PGN annotation glyphs and retains attached annotations'
   assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5', 'Nf3!?', 'Nc6'],
     'standalone glyphs and numeric annotation glyphs must not interrupt the main line');
 });
+
+test('loads PGN games from their SetUp and FEN tags', () => {
+  const pgn = [
+    '[Event "Custom starting position"]',
+    '[SetUp "1"]',
+    '[FEN "k7/8/8/8/8/8/8/R5K1 w - - 0 1"]',
+    '',
+    '1. Ra7+'
+  ].join('\n');
+  const moves = parseNotationToMoves(pgn);
+  assert.equal(moves.length, 1);
+  assert.equal(moves[0].san, 'Ra7+');
+  assert.deepEqual([moves[0].fromR, moves[0].fromC, moves[0].toR, moves[0].toC], [7, 0, 1, 0]);
+});
+
+test('rejects inconsistent PGN SetUp and FEN headers', () => {
+  assert.throws(
+    () => parseNotationToMoves('[SetUp "1"]\n1. e4'),
+    /SetUp "1" requires a FEN tag/,
+  );
+  assert.throws(
+    () => parseNotationToMoves('[FEN "k7/8/8/8/8/8/8/R5K1 w - - 0 1"]\n1. Ra7+'),
+    /FEN tag requires SetUp "1"/,
+  );
+  assert.throws(
+    () => parseNotationToMoves('[SetUp "2"]\n1. e4'),
+    /unsupported SetUp value/,
+  );
+});
+
+test('explicit FEN option takes precedence over PGN headers', () => {
+  const pgn = [
+    '[SetUp "1"]',
+    '[FEN "k7/8/8/8/8/8/8/R5K1 w - - 0 1"]',
+    '',
+    '1. e4'
+  ].join('\n');
+  const moves = parseNotationToMoves(pgn, {
+    fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+  });
+  assert.equal(moves.length, 1);
+  assert.equal(moves[0].san, 'e4');
+});
+
+
+test('ignores tag-looking lines after PGN movetext has started', () => {
+  const pgn = [
+    '1. e4 e5',
+    '[SetUp "1"]',
+    '[FEN "k7/8/8/8/8/8/8/R5K1 w - - 0 1"]',
+    '2. Nf3 Nc6'
+  ].join('\n');
+  const moves = parseNotationToMoves(pgn);
+  assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5', 'Nf3', 'Nc6']);
+});
