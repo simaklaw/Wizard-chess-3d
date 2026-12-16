@@ -116,3 +116,18 @@ test('requires an explicit promotion piece in SAN and supports underpromotion', 
   assert.equal(knight.length, 1);
   assert.equal(knight[0].promotion, 'knight');
 });
+
+
+test('validates SAN check and checkmate suffixes against the resulting position', () => {
+  assert.equal(parseNotationToMoves('e4+',).length, 0, 'e4 does not give check');
+  assert.equal(parseNotationToMoves('e4#').length, 0, 'e4 is not checkmate');
+
+  const checkFen = 'k7/8/8/8/8/8/8/R5K1 w - - 0 1';
+  assert.equal(parseNotationToMoves('Ra7+', { fen: checkFen }).length, 1, 'Ra7 gives check');
+  assert.equal(parseNotationToMoves('Ra7#', { fen: checkFen }).length, 0, 'Ra7 is not checkmate');
+
+  const matePgn = '1. f3 e5 2. g4 Qh4#';
+  const mateMoves = parseNotationToMoves(matePgn);
+  assert.equal(mateMoves.length, 4, 'a correctly marked checkmate must be accepted');
+  assert.equal(mateMoves[3].san, 'Qh4#');
+});
