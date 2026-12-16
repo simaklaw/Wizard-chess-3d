@@ -1898,7 +1898,8 @@ export function initWizardChess() {
     // Mode & Player Configuration
     let gameMode = 'single'; // 'single' | 'multi'
     let playerColor = 'w';   // 'w' | 'b' | 'spectator'
-    let promotionPreference = 'queen'; // 'queen' | 'rook' | 'knight' | 'bishop' (UI setting)
+    let promotionPreference = 'queen'; // fallback preference for scripted/imported moves
+    let pendingPromotionMove = null;
     const PROMO_CORE_CHAR = { queen: 'q', rook: 'r', bishop: 'b', knight: 'n' };
     const PROMO_CORE_TO_TYPE = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
     let aiAutoPlay = true;
@@ -4298,6 +4299,14 @@ export function initWizardChess() {
       // Strictly forbid friendly fire (a piece can never move onto or attack a piece of the same color)
       if (targetOnDest && targetOnDest.color === piece.color) {
         return false;
+      }
+
+      // Human promotion is a choice made at the moment the pawn reaches the last
+      // rank. AI/scripted/imported moves may carry an explicit promotion already.
+      if (piece.type === 'pawn' && (toR === 0 || toR === 7) && !options.promotion && !options.fromScript) {
+        pendingPromotionMove = { fromR, fromC, toR, toC, options: { ...options } };
+        emitEngineEvent('promotionRequested', { color: piece.color });
+        return true;
       }
 
       if (preMoveHighlightTask) {
@@ -6781,6 +6790,19 @@ export function initWizardChess() {
         return promotionPreference;
       },
       getPromotionPiece: () => promotionPreference,
+      choosePromotion: (type) => {
+        if (!['queen', 'rook', 'bishop', 'knight'].includes(type) || !pendingPromotionMove) return false;
+        const pending = pendingPromotionMove;
+        pendingPromotionMove = null;
+        return executeChessMove(pending.fromR, pending.fromC, pending.toR, pending.toC, { ...pending.options, promotion: type });
+      },
+      cancelPromotion: () => {
+        pendingPromotionMove = null;
+        selectedSquare = null;
+        validMoves = [];
+        clearSquareHighlights();
+        return true;
+      },
       saveGameToStorage,
       restoreSavedGame,
       clearSavedGame,
