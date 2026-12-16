@@ -353,7 +353,7 @@ test('FEN: Shredder-FEN exact-file rights and X-FEN duplicates are handled', () 
 test('FEN: castling rights require the king and matching rook on their home squares', () => {
   assert.throws(
     () => fenToState('4k3/8/8/8/8/8/8/4K3 w K - 0 1'),
-    /castling right on file h requires a rook/,
+    /kingside castling right requires a rook on that side of the king/,
   );
   assert.throws(
     () => fenToState('4k3/8/8/8/8/8/4K3/R7 w KQ - 0 1'),
@@ -361,7 +361,7 @@ test('FEN: castling rights require the king and matching rook on their home squa
   );
   assert.throws(
     () => fenToState('4k3/8/8/8/8/8/8/4K2r w K - 0 1'),
-    /castling right on file h requires a rook/,
+    /kingside castling right requires a rook on that side of the king/,
   );
   // Chess960 Shredder-FEN rights remain valid when the king is not on e-file.
   assert.doesNotThrow(() => fenToState('rkrnnbqb/pppppppp/8/8/8/8/PPPPPPPP/RKRNNBQB w AaCc - 0 1'));
