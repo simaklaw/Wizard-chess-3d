@@ -57,7 +57,7 @@ function tokenizeNotation(notationText) {
   const tokens = stripVariations(cleaned)
     .split(/\s+/)
     .map((t) => t.replace(/^\d+\.+/g, '').trim())
-    .filter((t) => t && !/^\d+\.?$/.test(t));
+    .filter((t) => t && !/^\d+\.?$/.test(t) && !/^(?:!{1,2}|\?{1,2}|!\?|\?!)$/.test(t));
 
   // A PGN result terminates this game. Do not parse a following game's moves
   // as if they continued the current position.
