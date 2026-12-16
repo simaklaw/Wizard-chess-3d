@@ -279,3 +279,97 @@ test('FEN round-trips', () => {
     assert.equal(stateToFen(fenToState(fen)), fen);
   }
 });
+
+test('FEN rejects malformed fields instead of silently creating corrupt positions', () => {
+  const valid = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  assert.throws(() => fenToState(''), /Invalid FEN/);
+  assert.throws(() => fenToState(valid + ' extra'), /4 to 6 fields/);
+  assert.throws(() => fenToState('rnbqkbnr/pppppppp/44/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1'), /adjacent empty-square counts/);
+  assert.throws(() => fenToState('rnbqkbnr/pppppppp/9/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1'), /exceeds 8 files/);
+  assert.throws(() => fenToState(valid.replace(' w ', ' x ')), /side to move/);
+  assert.throws(() => fenToState(valid.replace(' KQkq ', ' KX ')), /castling right/);
+  assert.throws(() => fenToState(valid.replace(' KQkq ', ' KK ')), /duplicate castling right/);
+  assert.throws(() => fenToState(valid.replace(' - 0 1', ' z9 0 1')), /en passant square/);
+  assert.throws(() => fenToState(valid.replace(' - 0 1', ' e3 0 1')), /inconsistent en passant/);
+  assert.throws(() => fenToState(valid.replace(' 0 1', ' -1 1')), /halfmove clock/);
+  assert.throws(() => fenToState(valid.replace(' 0 1', ' +1 1')), /halfmove clock/);
+  assert.throws(() => fenToState(valid.replace(' 0 1', ' 1e0 1')), /halfmove clock/);
+  assert.throws(() => fenToState(valid.replace(' 0 1', ' 1.0 1')), /halfmove clock/);
+  assert.throws(() => fenToState(valid.replace(' 0 1', ' 0 0')), /fullmove number/);
+  assert.throws(() => fenToState(valid.replace(' 0 1', ' 0 +1')), /fullmove number/);
+  assert.throws(() => fenToState(valid.replace(' 0 1', ' 0 1e0')), /fullmove number/);
+});
+
+test('FEN rejects positions without exactly one king per side or with back-rank pawns', () => {
+  assert.throws(
+    () => fenToState('8/8/8/8/8/8/8/4K3 w - - 0 1'),
+    /exactly one black king/,
+  );
+  assert.throws(
+    () => fenToState('4k3/8/8/8/8/8/8/4K2K w - - 0 1'),
+    /exactly one white king/,
+  );
+  assert.throws(
+    () => fenToState('4k3/8/8/8/8/8/8/P3K3 w - - 0 1'),
+    /pawns cannot occupy the first or eighth rank/,
+  );
+  assert.throws(
+    () => fenToState('P3k3/8/8/8/8/8/8/4K3 w - - 0 1'),
+    /pawns cannot occupy the first or eighth rank/,
+  );
+});
+
+test('FEN accepts structurally valid en passant targets for either side', () => {
+  const afterBlackDouble = fenToState('rnbqkbnr/pppp1ppp/8/4p3/8/8/PPPPPPPP/RNBQKBNR w KQkq e6 0 2');
+  assert.deepEqual(afterBlackDouble.ep, { r: 2, c: 4 });
+  const afterWhiteDouble = fenToState('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 2');
+  assert.deepEqual(afterWhiteDouble.ep, { r: 5, c: 4 });
+});
+
+test('FEN: X-FEN KQ rights resolve to Chess960 rooks relative to the king', () => {
+  const state = fenToState('4k3/8/8/8/8/8/8/R1R1K1R1 w KQ - 0 1');
+  assert.deepEqual(Object.keys(state.castling.w).sort(), ['0', '6']);
+  const roundTrip = fenToState(stateToFen(state));
+  assert.deepEqual(Object.keys(roundTrip.castling.w).sort(), ['0', '6']);
+
+  const black = fenToState('r1r1k1r1/8/8/8/8/8/8/4K3 b kq - 0 1');
+  assert.deepEqual(Object.keys(black.castling.b).sort(), ['0', '6']);
+});
+
+test('FEN: Shredder-FEN exact-file rights and X-FEN duplicates are handled', () => {
+  const exact = fenToState('4k3/8/8/8/8/8/8/R1R1K1R1 w AG - 0 1');
+  assert.deepEqual(Object.keys(exact.castling.w).sort(), ['0', '6']);
+  assert.throws(
+    () => fenToState('4k3/8/8/8/8/8/8/R1R1K1R1 w KG - 0 1'),
+    /duplicate castling right/,
+  );
+  assert.throws(
+    () => fenToState('4k3/8/8/8/8/8/8/4K3 w K - 0 1'),
+    /kingside castling right requires a rook on that side of the king/,
+  );
+});
+
+test('FEN: castling rights require the king and matching rook on their home squares', () => {
+  assert.throws(
+    () => fenToState('4k3/8/8/8/8/8/8/4K3 w K - 0 1'),
+    /kingside castling right requires a rook on that side of the king/,
+  );
+  assert.throws(
+    () => fenToState('4k3/8/8/8/8/8/4K3/R7 w KQ - 0 1'),
+    /white castling rights require the king on its home rank/,
+  );
+  assert.throws(
+    () => fenToState('4k3/8/8/8/8/8/8/4K2r w K - 0 1'),
+    /kingside castling right requires a rook on that side of the king/,
+  );
+  // Chess960 Shredder-FEN rights remain valid when the king is not on e-file.
+  assert.doesNotThrow(() => fenToState('rkrnnbqb/pppppppp/8/8/8/8/PPPPPPPP/RKRNNBQB w AaCc - 0 1'));
+});
+
+
+test('FEN rejects adjacent kings', () => {
+  assert.throws(
+    () => fenToState('8/8/8/8/8/8/4k3/4K3 w - - 0 1'),
+    /kings cannot occupy adjacent squares/,
+  );
+});
