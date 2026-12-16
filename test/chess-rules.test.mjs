@@ -301,6 +301,25 @@ test('FEN rejects malformed fields instead of silently creating corrupt position
   assert.throws(() => fenToState(valid.replace(' 0 1', ' 0 1e0')), /fullmove number/);
 });
 
+test('FEN rejects positions without exactly one king per side or with back-rank pawns', () => {
+  assert.throws(
+    () => fenToState('8/8/8/8/8/8/8/4K3 w - - 0 1'),
+    /exactly one black king/,
+  );
+  assert.throws(
+    () => fenToState('4k3/8/8/8/8/8/8/4K2K w - - 0 1'),
+    /exactly one white king/,
+  );
+  assert.throws(
+    () => fenToState('4k3/8/8/8/8/8/8/P3K3 w - - 0 1'),
+    /pawns cannot occupy the first or eighth rank/,
+  );
+  assert.throws(
+    () => fenToState('P3k3/8/8/8/8/8/8/4K3 w - - 0 1'),
+    /pawns cannot occupy the first or eighth rank/,
+  );
+});
+
 test('FEN accepts structurally valid en passant targets for either side', () => {
   const afterBlackDouble = fenToState('rnbqkbnr/pppp1ppp/8/4p3/8/8/PPPPPPPP/RNBQKBNR w KQkq e6 0 2');
   assert.deepEqual(afterBlackDouble.ep, { r: 2, c: 4 });
