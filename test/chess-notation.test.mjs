@@ -193,3 +193,11 @@ test('does not parse past an unmatched PGN variation delimiter', () => {
   assert.deepEqual(strayClose.map((move) => move.san), ['e4', 'e5'],
     'a stray closing delimiter must stop parsing the malformed tail');
 });
+
+
+test('ignores standalone PGN annotation glyphs and retains attached annotations', () => {
+  const pgn = '1. e4 ! e5 $1 2. Nf3!? Nc6 ??';
+  const moves = parseNotationToMoves(pgn);
+  assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5', 'Nf3!?', 'Nc6'],
+    'standalone glyphs and numeric annotation glyphs must not interrupt the main line');
+});
