@@ -90,6 +90,9 @@ export interface Translations {
 
   // Board Stone Textures
   boardTextureLabel: string;
+  notationStyle: string;
+  notationGothic: string;
+  notationStandard: string;
   textureObsidian: string;
   textureAbbey: string;
   textureMossy: string;
@@ -294,6 +297,9 @@ export const translations: Record<Language, Translations> = {
 
     checkThreat: 'Check Threat!',
     boardTextureLabel: 'Board Stone',
+    notationStyle: 'Board coordinates',
+    notationGothic: 'Gothic glyphs',
+    notationStandard: 'Standard a1–h8',
     textureObsidian: 'Polished Obsidian',
     textureAbbey: 'Weathered Abbey',
     textureMossy: 'Mossy Ruin',
@@ -490,6 +496,9 @@ export const translations: Record<Language, Translations> = {
 
     checkThreat: 'Шах королю!',
     boardTextureLabel: 'Камень доски',
+    notationStyle: 'Обозначения клеток',
+    notationGothic: 'Готические символы',
+    notationStandard: 'Стандартные a1–h8',
     textureObsidian: 'Полированный обсидиан',
     textureAbbey: 'Старинное аббатство',
     textureMossy: 'Мшистые руины',
