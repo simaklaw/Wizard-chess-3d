@@ -5646,8 +5646,9 @@ export function initWizardChess() {
       // Restore the exact pre-animation board and transforms before replaying.
       // The first choreography moves the victor onto the King's square and removes
       // the King from boardState; without this snapshot a second run cannot find it.
-      if (checkmateState.phase === 'fallen' && checkmateState.replay) {
-        const saved = checkmateState.replay;
+      const replayData = checkmateState.phase === 'fallen' ? checkmateState.replay : null;
+      if (replayData) {
+        const saved = replayData;
         boardState[saved.kingR][saved.kingC] = saved.kingPiece;
         if (saved.attackerPiece && saved.attackerFromR != null && saved.attackerFromC != null) {
           boardState[saved.attackerFromR][saved.attackerFromC] = saved.attackerPiece;
@@ -5695,7 +5696,10 @@ export function initWizardChess() {
       // Find the checkmating victor piece so the King falls away and the victor strides in to occupy his square
       let attackerPiece = null;
       let attackerStartPos = null;
-      if (moveHistory.length > 0) {
+      if (replayData) {
+        attackerPiece = replayData.attackerPiece;
+        attackerStartPos = replayData.attackerStartPos ? replayData.attackerStartPos.clone() : null;
+      } else if (moveHistory.length > 0) {
         const lastMv = moveHistory[moveHistory.length - 1].move;
         if (lastMv) {
           attackerPiece = boardState[lastMv.toR]?.[lastMv.toC];
@@ -5725,7 +5729,7 @@ export function initWizardChess() {
       }
 
       const homePos = boardToWorld(kingR, kingC);
-      if (!checkmateState.replay || checkmateState.phase !== 'fallen') {
+      if (!replayData) {
         const lastMove = moveHistory[moveHistory.length - 1]?.move || null;
         const attackerFromR = lastMove ? lastMove.fromR : null;
         const attackerFromC = lastMove ? lastMove.fromC : null;
