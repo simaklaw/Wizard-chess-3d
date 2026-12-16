@@ -2125,7 +2125,8 @@ export function initWizardChess() {
       winnerColor: null,
       kingFallAngleDeg: 0,
       phase: 'none',
-      replay: null
+      replay: null,
+      tween: null
     };
 
     function clearCheckmateSequence() {
@@ -2136,6 +2137,7 @@ export function initWizardChess() {
       checkmateState.kingFallAngleDeg = 0;
       checkmateState.phase = 'none';
       checkmateState.replay = null;
+      checkmateState.tween = null;
       const overlay = document.getElementById('checkmate-overlay');
       if (overlay) {
         overlay.classList.remove('visible');
@@ -5725,8 +5727,11 @@ export function initWizardChess() {
       // Restore the exact pre-animation board and transforms before replaying.
       // The first choreography moves the victor onto the King's square and removes
       // the King from boardState; without this snapshot a second run cannot find it.
-      const replayData = checkmateState.phase === 'fallen' ? checkmateState.replay : null;
+      const replayData = checkmateState.replay;
       if (replayData) {
+        const priorTweenIndex = activeMoveTweens.indexOf(checkmateState.tween);
+        if (priorTweenIndex >= 0) activeMoveTweens.splice(priorTweenIndex, 1);
+        checkmateState.tween = null;
         const saved = replayData;
         boardState[saved.kingR][saved.kingC] = saved.kingPiece;
         if (saved.attackerPiece && saved.attackerFromR != null && saved.attackerFromC != null) {
@@ -6054,6 +6059,7 @@ export function initWizardChess() {
       }
 
       activeMoveTweens.push(stepKingFall);
+      checkmateState.tween = stepKingFall;
       return true;
     }
 
