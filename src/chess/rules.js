@@ -456,16 +456,39 @@ export function fenToState(fen) {
   }
   const castling = { w: {}, b: {} };
   if (parts[2] && parts[2] !== '-') {
+    // X-FEN K/Q letters identify the outermost rook on the corresponding
+    // side of the king. Shredder-FEN A-H/a-h letters identify an exact file.
+    // In orthodox chess these resolve to h/a, while Chess960 layouts may differ.
+    const kingFiles = {
+      w: board[7].findIndex((piece) => piece?.type === 'k' && piece.color === 'w'),
+      b: board[0].findIndex((piece) => piece?.type === 'k' && piece.color === 'b'),
+    };
     for (const ch of parts[2]) {
-      let color;
+      const color = ch === ch.toUpperCase() ? 'w' : 'b';
+      const lower = ch.toLowerCase();
       let file;
-      if (ch === 'K') { color = 'w'; file = 7; }
-      else if (ch === 'Q') { color = 'w'; file = 0; }
-      else if (ch === 'k') { color = 'b'; file = 7; }
-      else if (ch === 'q') { color = 'b'; file = 0; }
-      else if (/[A-H]/.test(ch)) { color = 'w'; file = FILES.indexOf(ch.toLowerCase()); }
-      else if (/[a-h]/.test(ch)) { color = 'b'; file = FILES.indexOf(ch); }
-      else throw new Error(`Invalid FEN: bad castling right "${ch}"`);
+      if (lower === 'k' || lower === 'q') {
+        const kingFile = kingFiles[color];
+        if (kingFile === -1) {
+          throw new Error(`Invalid FEN: ${color === 'w' ? 'white' : 'black'} castling rights require the king on its home rank`);
+        }
+        const candidates = [];
+        for (let candidate = 0; candidate < 8; candidate++) {
+          const piece = board[color === 'w' ? 7 : 0][candidate];
+          if (piece?.type === 'r' && piece.color === color &&
+              (lower === 'k' ? candidate > kingFile : candidate < kingFile)) {
+            candidates.push(candidate);
+          }
+        }
+        if (!candidates.length) {
+          throw new Error(`Invalid FEN: ${color === 'w' ? 'white' : 'black'} ${lower === 'k' ? 'kingside' : 'queenside'} castling right requires a rook on that side of the king`);
+        }
+        file = lower === 'k' ? Math.max(...candidates) : Math.min(...candidates);
+      } else if (/[a-h]/.test(lower) && ch !== 'K' && ch !== 'Q' && ch !== 'k' && ch !== 'q') {
+        file = FILES.indexOf(lower);
+      } else {
+        throw new Error(`Invalid FEN: bad castling right "${ch}"`);
+      }
       if (castling[color][file]) throw new Error(`Invalid FEN: duplicate castling right "${ch}"`);
       castling[color][file] = true;
     }
