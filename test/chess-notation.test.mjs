@@ -237,3 +237,15 @@ test('explicit FEN option takes precedence over PGN headers', () => {
   assert.equal(moves.length, 1);
   assert.equal(moves[0].san, 'e4');
 });
+
+
+test('ignores tag-looking lines after PGN movetext has started', () => {
+  const pgn = [
+    '1. e4 e5',
+    '[SetUp "1"]',
+    '[FEN "k7/8/8/8/8/8/8/R5K1 w - - 0 1"]',
+    '2. Nf3 Nc6'
+  ].join('\\n');
+  const moves = parseNotationToMoves(pgn);
+  assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5', 'Nf3', 'Nc6']);
+});
