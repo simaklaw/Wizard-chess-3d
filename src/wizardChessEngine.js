@@ -1910,6 +1910,16 @@ export function initWizardChess() {
       if (tpl && tpl.scene) {
         root = SkeletonUtils.clone(tpl.scene);
         const primaryMat = color === 'w' ? whitePieceMat : blackPieceMat;
+        const pieceTints = {
+          pawn: 0xaaa79f,
+          rook: 0x8795a4,
+          knight: 0x9b8a78,
+          bishop: 0x8d9a83,
+          queen: 0xb49b75,
+          king: 0x9c8799
+        };
+        const sculptMat = primaryMat.clone();
+        sculptMat.color.lerp(new THREE.Color(pieceTints[type] || 0xffffff), 0.20);
         root.traverse((child) => {
           const nm = child.name || '';
           if (nm.includes('Icosphere') || nm.includes('glTF_not_exported')) {
@@ -1923,7 +1933,7 @@ export function initWizardChess() {
             } else if (mName.includes('Steel')) {
               child.material = forgedSteelMat;
             } else {
-              child.material = primaryMat;
+              child.material = sculptMat;
             }
             child.castShadow = true;
             child.receiveShadow = true;
@@ -1958,6 +1968,7 @@ export function initWizardChess() {
         mixer,
         actions,
         currentAction: null,
+        primaryMaterial: tpl && tpl.scene ? sculptMat : null,
         hasMoved: false
       };
 
@@ -2043,7 +2054,8 @@ export function initWizardChess() {
       defeatedColor: null,
       winnerColor: null,
       kingFallAngleDeg: 0,
-      phase: 'none'
+      phase: 'none',
+      replay: null
     };
 
     function clearCheckmateSequence() {
@@ -2053,6 +2065,7 @@ export function initWizardChess() {
       checkmateState.winnerColor = null;
       checkmateState.kingFallAngleDeg = 0;
       checkmateState.phase = 'none';
+      checkmateState.replay = null;
       const overlay = document.getElementById('checkmate-overlay');
       if (overlay) {
         overlay.classList.remove('visible');
@@ -5630,6 +5643,28 @@ export function initWizardChess() {
     function triggerCheckmateSequence(defeatedColor = currentTurn, winnerColor = null) {
       const actualWinner = winnerColor || (defeatedColor === 'w' ? 'b' : 'w');
 
+      // Restore the exact pre-animation board and transforms before replaying.
+      // The first choreography moves the victor onto the King's square and removes
+      // the King from boardState; without this snapshot a second run cannot find it.
+      if (checkmateState.phase === 'fallen' && checkmateState.replay) {
+        const saved = checkmateState.replay;
+        boardState[saved.kingR][saved.kingC] = saved.kingPiece;
+        if (saved.attackerPiece && saved.attackerFromR != null && saved.attackerFromC != null) {
+          boardState[saved.attackerFromR][saved.attackerFromC] = saved.attackerPiece;
+          saved.attackerPiece.r = saved.attackerFromR;
+          saved.attackerPiece.c = saved.attackerFromC;
+          saved.attackerPiece.mesh.position.copy(saved.attackerStartPos);
+          saved.attackerPiece.mesh.rotation.set(0, saved.attackerYaw, 0);
+          playPieceClip(saved.attackerPiece, 'Idle', true, 0.12);
+        }
+        saved.kingPiece.mesh.position.copy(saved.kingHomePos);
+        saved.kingPiece.mesh.rotation.set(0, defeatedColor === 'w' ? Math.PI : 0, 0);
+        saved.kingPiece.mesh.quaternion.identity();
+        if (saved.kingPiece.mixer) saved.kingPiece.mixer.stopAllAction();
+        playPieceClip(saved.kingPiece, 'Idle', true, 0.12);
+        clearSquareHighlights();
+      }
+
       // Find the defeated King on the board
       let kingPiece = null;
       let kingR = -1;
@@ -5690,6 +5725,22 @@ export function initWizardChess() {
       }
 
       const homePos = boardToWorld(kingR, kingC);
+      if (!checkmateState.replay || checkmateState.phase !== 'fallen') {
+        const lastMove = moveHistory[moveHistory.length - 1]?.move || null;
+        const attackerFromR = lastMove ? lastMove.fromR : null;
+        const attackerFromC = lastMove ? lastMove.fromC : null;
+        checkmateState.replay = {
+          kingPiece,
+          kingR,
+          kingC,
+          kingHomePos: homePos.clone(),
+          attackerPiece,
+          attackerFromR,
+          attackerFromC,
+          attackerStartPos: attackerStartPos ? attackerStartPos.clone() : null,
+          attackerYaw: attackerPiece?.mesh?.rotation.y || 0
+        };
+      }
       const forwardDirZ = defeatedColor === 'b' ? 1 : -1;
 
       // Evaluate 16 candidate fall directions around the King to pick the clearest open path on the board
