@@ -245,7 +245,7 @@ test('ignores tag-looking lines after PGN movetext has started', () => {
     '[SetUp "1"]',
     '[FEN "k7/8/8/8/8/8/8/R5K1 w - - 0 1"]',
     '2. Nf3 Nc6'
-  ].join('\\n');
+  ].join('\n');
   const moves = parseNotationToMoves(pgn);
   assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5', 'Nf3', 'Nc6']);
 });
