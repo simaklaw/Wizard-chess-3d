@@ -279,3 +279,26 @@ test('FEN round-trips', () => {
     assert.equal(stateToFen(fenToState(fen)), fen);
   }
 });
+
+
+test('FEN rejects malformed fields instead of silently creating corrupt positions', () => {
+  const valid = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  assert.throws(() => fenToState(''), /Invalid FEN/);
+  assert.throws(() => fenToState(valid + ' extra'), /4 to 6 fields/);
+  assert.throws(() => fenToState('rnbqkbnr/pppppppp/44/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1'), /adjacent empty-square counts/);
+  assert.throws(() => fenToState('rnbqkbnr/pppppppp/9/8/8/8/PPPPPPPP/RNBQKBNR w - - 0 1'), /exceeds 8 files/);
+  assert.throws(() => fenToState(valid.replace(' w ', ' x ')), /side to move/);
+  assert.throws(() => fenToState(valid.replace(' KQkq ', ' KX ')), /castling right/);
+  assert.throws(() => fenToState(valid.replace(' KQkq ', ' KK ')), /duplicate castling right/);
+  assert.throws(() => fenToState(valid.replace(' - 0 1', ' z9 0 1')), /en passant square/);
+  assert.throws(() => fenToState(valid.replace(' - 0 1', ' e3 0 1')), /inconsistent en passant/);
+  assert.throws(() => fenToState(valid.replace(' 0 1', ' -1 1')), /halfmove clock/);
+  assert.throws(() => fenToState(valid.replace(' 0 1', ' 0 0')), /fullmove number/);
+});
+
+test('FEN accepts structurally valid en passant targets for either side', () => {
+  const afterBlackDouble = fenToState('rnbqkbnr/pppp1ppp/8/4p3/8/8/PPPPPPPP/RNBQKBNR w KQkq e6 0 2');
+  assert.deepEqual(afterBlackDouble.ep, { r: 2, c: 4 });
+  const afterWhiteDouble = fenToState('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 2');
+  assert.deepEqual(afterWhiteDouble.ep, { r: 5, c: 4 });
+});
