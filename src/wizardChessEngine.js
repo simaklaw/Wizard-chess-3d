@@ -2028,13 +2028,25 @@ export function initWizardChess() {
     }
 
     function clearAllPieces() {
+      const disposedMaterials = new Set();
+      const removePiece = (piece) => {
+        if (!piece) return;
+        if (piece.mesh) scene.remove(piece.mesh);
+        if (piece.primaryMaterial && !disposedMaterials.has(piece.primaryMaterial)) {
+          disposedMaterials.add(piece.primaryMaterial);
+          piece.primaryMaterial.dispose();
+        }
+      };
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
-          if (boardState[r][c] && boardState[r][c].mesh) {
-            scene.remove(boardState[r][c].mesh);
-          }
+          removePiece(boardState[r][c]);
           boardState[r][c] = null;
         }
+      }
+      // A fallen king is intentionally no longer in boardState; still release its
+      // detached scene object and per-piece material when a new game starts.
+      if (typeof checkmateState !== 'undefined' && checkmateState.replay) {
+        removePiece(checkmateState.replay.kingPiece);
       }
       activeMixers.length = 0;
       clearAllArcaneEffects();
@@ -2186,7 +2198,6 @@ export function initWizardChess() {
       orbitControls.enabled = true;
       orbitControls.update();
 
-      clearAllPieces();
       clearSquareHighlights();
       selectedSquare = null;
       validMoves = [];
@@ -2970,6 +2981,7 @@ export function initWizardChess() {
       }
       preMoveHighlightTask = null;
       activeMoveTweens.length = 0;
+      clearAllPieces();
       clearCheckmateSequence();
       clearCheckLaserBeams();
       resetChessClocks();
@@ -4655,6 +4667,7 @@ export function initWizardChess() {
         // Pawn Promotion (piece type from options.promotion or the UI preference)
         if (piece.type === 'pawn' && (toR === 0 || toR === 7)) {
           scene.remove(piece.mesh);
+          if (piece.primaryMaterial) piece.primaryMaterial.dispose();
           const promoType = options.promotion || promotionPreference;
           const promoted = instantiatePiece(promoType, piece.color, toR, toC);
           promoted.hasMoved = true;
