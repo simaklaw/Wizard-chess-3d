@@ -163,10 +163,10 @@ test('AI treats a position as drawn only on its third occurrence', () => {
   const seenTwice = searchBestMove(s, {
     depth: 2, jitter: 0, repetitionCounts: { [repeatedKey]: 2 }
   });
-  assert.notDeepEqual(
-    { f: seenTwice.move.from, t: seenTwice.move.to },
-    { f: first.move.from, t: first.move.to },
-    'the next occurrence is the third and must score as a draw'
+  assert.equal(
+    seenTwice.score,
+    0,
+    'a move that reaches the third occurrence must be scored as a draw'
   );
 });
 
