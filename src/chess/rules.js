@@ -668,12 +668,17 @@ export function positionKey(state) {
     for (const dc of [-1, 1]) {
       const pr = state.ep.r - dir;
       const pc = state.ep.c + dc;
-      if (inBounds(pr, pc)) {
-        const p = state.board[pr][pc];
-        if (p && p.type === 'p' && p.color === state.turn) {
-          epKey = squareName(state.ep.r, state.ep.c);
-          break;
-        }
+      if (!inBounds(pr, pc)) continue;
+      const pawn = state.board[pr][pc];
+      if (!pawn || pawn.type !== 'p' || pawn.color !== state.turn) continue;
+      // FIDE repetition identity depends on available legal moves, not merely
+      // a geometrically adjacent pawn. A pinned pawn cannot capture en passant
+      // if removing it would expose its own king to check.
+      const enPassant = mk(pr, pc, state.ep.r, state.ep.c, true, true, null, null);
+      const afterCapture = makeMove(state, enPassant);
+      if (!isKingInCheck(afterCapture, state.turn)) {
+        epKey = squareName(state.ep.r, state.ep.c);
+        break;
       }
     }
   }
