@@ -14,7 +14,7 @@ import { toCoreBoard as adapterToCoreBoard, buildCoreState as adapterBuildCoreSt
 import { createClock, resetClock, addIncrement, stepClock } from './chess/clock.js';
 import { buildPgn } from './chess/pgn.js';
 import { BOARD_STONE_LOOKS } from './boardStoneLooks.js';
-import { compactSnapshot, normalizeSnapshot, isSquareIndex, KNOWN_DIFFICULTIES } from './chess/snapshot.js';
+import { compactSnapshot, normalizeSnapshot, normalizeHistorySnapshotAfter, isSquareIndex, KNOWN_DIFFICULTIES } from './chess/snapshot.js';
 
 /** @type {any} */
 const THREE = THREE_NS;
@@ -2569,7 +2569,7 @@ export function initWizardChess() {
       for (const entry of data.moveHistory) {
         const mv = entry && entry.move;
         const snapshot = normalizeSnapshot(entry && entry.snapshot);
-        const snapshotAfter = normalizeSnapshot(entry && entry.snapshotAfter);
+        const snapshotAfter = normalizeHistorySnapshotAfter(entry && entry.snapshotAfter, snapshot);
         if (!mv || !snapshot || !snapshotAfter ||
             !isSquareIndex(mv.fromR) || !isSquareIndex(mv.fromC) ||
             !isSquareIndex(mv.toR) || !isSquareIndex(mv.toC)) {
@@ -4787,6 +4787,9 @@ export function initWizardChess() {
         }
 
         const nextTurn = piece.color === 'w' ? 'b' : 'w';
+        // Advance the turn before recording after-snapshots and updating the
+        // clock display. Older saves captured this snapshot one step too early.
+        currentTurn = nextTurn;
         // SAN comes from the pure rules core — single source of truth for
         // disambiguation, promotions, castling and +/# suffixes.
         let san = null;
@@ -4818,7 +4821,6 @@ export function initWizardChess() {
         updateLastMoveHighlight(fromR, fromC, toR, toC);
         recordMoveNotation(piece.color, san, fromR, fromC, toR, toC);
 
-        currentTurn = nextTurn;
         isAnimatingMove = false;
         updateTurnUI();
         saveGameToStorage();

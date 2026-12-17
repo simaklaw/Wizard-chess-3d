@@ -625,3 +625,17 @@ test('Interactive promotion choice and selectable algebraic board coordinates ar
   assert.ok(appTsx.includes("handleSetBoardNotationStyle('standard')"), 'standard algebraic notation must be selectable');
   assert.ok(busTs.includes("promotionRequested: { color: 'w' | 'b' }"), 'promotion requests must be typed on the engine bus');
 });
+
+
+test('history after-snapshots record the side to move after the played move', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  const finishMoveStart = engineJs.indexOf('function finishMove()');
+  const finishMoveEnd = engineJs.indexOf('function stepMove', finishMoveStart);
+  assert.ok(finishMoveStart >= 0 && finishMoveEnd > finishMoveStart, 'finishMove must be present');
+  const finishMove = engineJs.slice(finishMoveStart, finishMoveEnd);
+  const nextTurn = finishMove.indexOf("const nextTurn = piece.color === 'w' ? 'b' : 'w';");
+  const turnAdvance = finishMove.indexOf('currentTurn = nextTurn;', nextTurn);
+  const snapshotAfter = finishMove.indexOf('curEntry.snapshotAfter = captureBoardSnapshot();', nextTurn);
+  assert.ok(nextTurn >= 0 && turnAdvance > nextTurn, 'current turn must advance after move completion');
+  assert.ok(snapshotAfter > turnAdvance, 'after-snapshot must be captured after the side-to-move changes');
+});

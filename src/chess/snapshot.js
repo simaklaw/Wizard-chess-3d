@@ -76,6 +76,23 @@ export function normalizeSnapshot(raw) {
     const e = raw.enPassantTarget;
     if (!e || !isSquareIndex(e.r) || !isSquareIndex(e.c) || !isSquareIndex(e.pawnR) ||
         !isSquareIndex(e.pawnC) || (e.color !== 'w' && e.color !== 'b')) return null;
+
+    // A double-stepped pawn can be captured en passant only by the opponent.
+    // The target square and the pawn's original square must both be empty.
+    const expectedPawnRow = e.color === 'w' ? 4 : 3;
+    const expectedTargetRow = e.color === 'w' ? 5 : 2;
+    const sourceRow = e.color === 'w' ? 6 : 1;
+    const pawn = cells[e.pawnR][e.pawnC];
+    if (
+      e.pawnR !== expectedPawnRow ||
+      e.r !== expectedTargetRow ||
+      e.c !== e.pawnC ||
+      e.color === raw.currentTurn ||
+      cells[e.r][e.c] !== null ||
+      !pawn || pawn.type !== 'pawn' || pawn.color !== e.color || !pawn.hasMoved ||
+      cells[sourceRow][e.pawnC] !== null
+    ) return null;
+
     ep = { r: e.r, c: e.c, pawnR: e.pawnR, pawnC: e.pawnC, color: e.color };
   }
   const snap = {
@@ -96,3 +113,26 @@ export function normalizeSnapshot(raw) {
   return snap;
 }
 
+
+
+/**
+ * Normalizes a history after-snapshot. Version-1 saves created before the
+ * turn-order fix stored the mover as the side to move in every after-snapshot.
+ * A legal move always changes the side to move, so repair only that exact
+ * legacy signature before validating the remaining snapshot data.
+ */
+export function normalizeHistorySnapshotAfter(rawAfter, snapshotBefore) {
+  if (!rawAfter || typeof rawAfter !== 'object') return null;
+  let candidate = rawAfter;
+  if (
+    snapshotBefore &&
+    (snapshotBefore.currentTurn === 'w' || snapshotBefore.currentTurn === 'b') &&
+    rawAfter.currentTurn === snapshotBefore.currentTurn
+  ) {
+    candidate = {
+      ...rawAfter,
+      currentTurn: snapshotBefore.currentTurn === 'w' ? 'b' : 'w'
+    };
+  }
+  return normalizeSnapshot(candidate);
+}
