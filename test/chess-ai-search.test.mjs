@@ -146,15 +146,31 @@ test('time limit stops a deep search quickly', () => {
   assert.ok(r.move);
 });
 
-test('a winning side avoids repeating a position already seen in the game', () => {
+test('AI treats a position as drawn only on its third occurrence', () => {
   const s = fenToState('k7/8/8/8/8/8/8/KQ6 w - - 0 1');
   const first = searchBestMove(s, { depth: 2, jitter: 0 });
-  const seen = [_posKey(_mk(s, first.move))];
-  const second = searchBestMove(s, { depth: 2, jitter: 0, repetitionKeys: seen });
-  assert.notDeepEqual(
-    { f: second.move.from, t: second.move.to },
+  const repeatedKey = _posKey(_mk(s, first.move));
+
+  const seenOnce = searchBestMove(s, {
+    depth: 2, jitter: 0, repetitionCounts: { [repeatedKey]: 1 }
+  });
+  assert.deepEqual(
+    { f: seenOnce.move.from, t: seenOnce.move.to },
     { f: first.move.from, t: first.move.to },
-    'must pick a different move than the one leading to the repeated position'
+    'one earlier occurrence must not be mis-scored as a draw'
+  );
+
+  const seenTwice = searchBestMove(s, {
+    depth: 2, jitter: 0, repetitionCounts: { [repeatedKey]: 2 }
+  });
+  assert.notDeepEqual(
+    { f: seenTwice.move.from, t: seenTwice.move.to },
+    { f: first.move.from, t: first.move.to },
+    'the AI must avoid a move that would create the third occurrence when it has a winning alternative'
+  );
+  assert.ok(
+    seenTwice.score > 0,
+    'the AI should keep the winning evaluation instead of treating the whole position as an automatic draw'
   );
 });
 
