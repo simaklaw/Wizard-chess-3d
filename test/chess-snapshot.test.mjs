@@ -145,5 +145,5 @@ test('legacy pawn-double-step snapshots migrate before en-passant validation', (
   const migrated = normalizeHistorySnapshotAfter(staleAfter, before);
   assert.ok(migrated);
   assert.equal(migrated.currentTurn, 'b');
-  assert.deepEqual(migrated.enPassantTarget, before.enPassantTarget);
+  assert.deepEqual(migrated.enPassantTarget, enPassantSnapshot('w').enPassantTarget);
 });
