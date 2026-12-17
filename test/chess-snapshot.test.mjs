@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compactSnapshot, normalizeSnapshot } from '../src/chess/snapshot.js';
+import { compactSnapshot, normalizeSnapshot, normalizeHistorySnapshotAfter } from '../src/chess/snapshot.js';
 
 function startCells() {
   const back = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'];
@@ -113,4 +113,40 @@ test('snapshots reject en-passant targets that disagree with board state or side
   ]) {
     assert.equal(normalizeSnapshot(candidate), null, 'inconsistent en-passant state must be rejected');
   }
+});
+
+
+test('legacy history snapshots migrate the mover side-to-move to the opponent', () => {
+  for (const color of ['w', 'b']) {
+    const before = enPassantSnapshot(color);
+    const staleAfter = {
+      ...before,
+      currentTurn: before.currentTurn,
+      enPassantTarget: null
+    };
+    const migrated = normalizeHistorySnapshotAfter(staleAfter, before);
+    assert.ok(migrated, `legacy ${color} after-snapshot should be migrated`);
+    assert.equal(migrated.currentTurn, color === 'w' ? 'b' : 'w');
+  }
+});
+
+test('already-correct history snapshots keep their side-to-move', () => {
+  const before = enPassantSnapshot('w');
+  const after = {
+    ...before,
+    currentTurn: 'w',
+    enPassantTarget: null
+  };
+  const migrated = normalizeHistorySnapshotAfter(after, before);
+  assert.ok(migrated);
+  assert.equal(migrated.currentTurn, 'w');
+});
+
+test('legacy pawn-double-step snapshots migrate before en-passant validation', () => {
+  const before = enPassantSnapshot('w');
+  const staleAfter = { ...before, currentTurn: 'w' };
+  const migrated = normalizeHistorySnapshotAfter(staleAfter, before);
+  assert.ok(migrated);
+  assert.equal(migrated.currentTurn, 'b');
+  assert.deepEqual(migrated.enPassantTarget, before.enPassantTarget);
 });
