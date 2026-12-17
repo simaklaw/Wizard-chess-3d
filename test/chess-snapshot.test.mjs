@@ -140,8 +140,8 @@ test('already-correct history snapshots keep their side-to-move', () => {
 });
 
 test('legacy pawn-double-step snapshots migrate before en-passant validation', () => {
-  const before = enPassantSnapshot('w');
-  const staleAfter = { ...before, currentTurn: 'w' };
+  const before = snap({ currentTurn: 'w' });
+  const staleAfter = { ...enPassantSnapshot('w'), currentTurn: 'w' };
   const migrated = normalizeHistorySnapshotAfter(staleAfter, before);
   assert.ok(migrated);
   assert.equal(migrated.currentTurn, 'b');
