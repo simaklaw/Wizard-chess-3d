@@ -246,7 +246,8 @@ function negamax(state, depth, alpha, beta, ply) {
     const key = positionKey(state);
     const historicalCount = repetitionCounts.get(key) || 0;
     const searchPathCount = pathCounts.get(key) || 0;
-    if (historicalCount + searchPathCount >= 3) return 0;
+    // Include the current node: history + earlier search-path visits + this visit.
+    if (historicalCount + searchPathCount >= 2) return 0;
     pathCounts.set(key, searchPathCount + 1);
     pushedKey = key;
   }
