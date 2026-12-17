@@ -60,3 +60,57 @@ test('hostile values are coerced to safe defaults', () => {
   assert.equal(back.clockWhiteSeconds, undefined);
   assert.equal(back.gameOver, true);
 });
+
+
+function enPassantSnapshot(color) {
+  const cells = startCells();
+  const white = color === 'w';
+  const pawnR = white ? 4 : 3;
+  const targetR = white ? 5 : 2;
+  const sourceR = white ? 6 : 1;
+  cells[sourceR][4] = null;
+  cells[pawnR][4] = { type: 'pawn', color, hasMoved: true };
+  return snap({
+    currentTurn: white ? 'b' : 'w',
+    cells,
+    enPassantTarget: { r: targetR, c: 4, pawnR, pawnC: 4, color }
+  });
+}
+
+test('valid en-passant snapshots survive compact and legacy round-trips for both colours', () => {
+  for (const color of ['w', 'b']) {
+    const original = enPassantSnapshot(color);
+    const legacy = normalizeSnapshot(JSON.parse(JSON.stringify(original)));
+    const compact = normalizeSnapshot(JSON.parse(JSON.stringify(compactSnapshot(original))));
+    assert.ok(legacy, `legacy ${color} en-passant snapshot should be accepted`);
+    assert.ok(compact, `compact ${color} en-passant snapshot should be accepted`);
+    assert.deepEqual(legacy.enPassantTarget, original.enPassantTarget);
+    assert.deepEqual(compact.enPassantTarget, original.enPassantTarget);
+  }
+});
+
+test('snapshots reject en-passant targets that disagree with board state or side to move', () => {
+  const valid = enPassantSnapshot('w');
+  const clone = () => JSON.parse(JSON.stringify(valid));
+  const missingPawn = clone();
+  missingPawn.cells[4][4] = null;
+  const wrongPawnColor = clone();
+  wrongPawnColor.cells[4][4].color = 'b';
+  const occupiedTarget = clone();
+  occupiedTarget.cells[5][4] = { type: 'knight', color: 'b', hasMoved: true };
+  const wrongTargetRank = clone();
+  wrongTargetRank.enPassantTarget.r = 4;
+  const wrongPawnFile = clone();
+  wrongPawnFile.enPassantTarget.pawnC = 3;
+  const wrongSideToMove = clone();
+  wrongSideToMove.currentTurn = 'w';
+  const occupiedStartSquare = clone();
+  occupiedStartSquare.cells[6][4] = { type: 'pawn', color: 'w', hasMoved: false };
+
+  for (const candidate of [
+    missingPawn, wrongPawnColor, occupiedTarget, wrongTargetRank,
+    wrongPawnFile, wrongSideToMove, occupiedStartSquare
+  ]) {
+    assert.equal(normalizeSnapshot(candidate), null, 'inconsistent en-passant state must be rejected');
+  }
+});
