@@ -118,12 +118,9 @@ test('snapshots reject en-passant targets that disagree with board state or side
 
 test('legacy history snapshots migrate the mover side-to-move to the opponent', () => {
   for (const color of ['w', 'b']) {
-    const before = enPassantSnapshot(color);
-    const staleAfter = {
-      ...before,
-      currentTurn: before.currentTurn,
-      enPassantTarget: null
-    };
+    const before = snap({ currentTurn: color });
+    const correctAfter = enPassantSnapshot(color);
+    const staleAfter = { ...correctAfter, currentTurn: color };
     const migrated = normalizeHistorySnapshotAfter(staleAfter, before);
     assert.ok(migrated, `legacy ${color} after-snapshot should be migrated`);
     assert.equal(migrated.currentTurn, color === 'w' ? 'b' : 'w');
