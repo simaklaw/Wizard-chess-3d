@@ -373,3 +373,13 @@ test('FEN rejects adjacent kings', () => {
     /kings cannot occupy adjacent squares/,
   );
 });
+
+
+test('repetition identity ignores en passant when the capture exposes the king', () => {
+  // The e5 pawn is pinned to the white king by the e8 rook. e5xd6 en passant
+  // would uncover check, so the en-passant right does not change legal moves.
+  const pinned = fenToState('k3r3/8/8/3pP3/8/8/8/4K3 w - d6 0 1');
+  const withoutEp = fenToState('k3r3/8/8/3pP3/8/8/8/4K3 w - - 0 1');
+  assert.equal(legalMoves(pinned).some((move) => move.isEnPassant), false);
+  assert.equal(positionKey(pinned), positionKey(withoutEp));
+});
