@@ -110,7 +110,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     if (!api || typeof api.setupCustomScenario !== 'function' ||
         typeof api.triggerCheckmateSequence !== 'function' ||
         typeof api.getBoardStateSummary !== 'function') {
-      return { available: false };
+      throw new Error('checkmate replay test API is unavailable');
     }
 
     api.setupCustomScenario([
@@ -150,11 +150,9 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       attackerSquare: secondBoard[0][4]
     };
 
-    return { available: true, started, restarted, first, reset, second };
+    return { started, restarted, first, reset, second };
   });
 
-  expect(replay.available, 'checkmate replay test API must be available').toBe(true);
-  if (!replay.available) throw new Error('checkmate replay test API is unavailable');
   expect(replay.started).toBe(true);
   expect(replay.first.phase).toBe('fallen');
   expect(replay.first.angle).toBeGreaterThan(80);
