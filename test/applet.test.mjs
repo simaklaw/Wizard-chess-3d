@@ -639,3 +639,14 @@ test('history after-snapshots record the side to move after the played move', ()
   assert.ok(nextTurn >= 0 && turnAdvance > nextTurn, 'current turn must advance after move completion');
   assert.ok(snapshotAfter > turnAdvance, 'after-snapshot must be captured after the side-to-move changes');
 });
+
+
+test('restored finished games show the saved winner banner', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  const restoreStart = engineJs.indexOf('function applySavedGame(');
+  const restoreEnd = engineJs.indexOf('// Interactive Move History Position Preview', restoreStart);
+  assert.ok(restoreStart >= 0 && restoreEnd > restoreStart, 'saved-game restore handler must be present');
+  const restoreHandler = engineJs.slice(restoreStart, restoreEnd);
+  assert.match(restoreHandler, /if\s*\(gameOver\)[\s\S]*?checkmateState\.winnerColor/);
+  assert.match(restoreHandler, /showCheckmateBanner\(/, 'restoring a finished win must restore the visible end-game banner');
+});
