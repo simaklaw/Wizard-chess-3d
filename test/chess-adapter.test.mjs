@@ -53,3 +53,52 @@ test('drawReason: insufficient material, fifty-move rule, threefold repetition',
   assert.equal(drawReason(s, { [positionKey(s)]: 2 }), null);
   assert.equal(drawReason(s, { [positionKey(s)]: 3 }), 'threefoldRepetition');
 });
+
+
+test('FEN playback adapter preserves side to move, castling rights and en passant', async () => {
+  const { fenToState } = await import('../src/chess/rules.js');
+  const { fenStateToEnginePosition } = await import('../src/chess/engineAdapter.js');
+  const state = fenToState('r3k2r/8/8/3pP3/8/8/8/R3K2R w KQkq d6 7 23');
+  const position = fenStateToEnginePosition(state);
+  assert.equal(position.turn, 'w');
+  assert.equal(position.board[7][4].type, 'king');
+  assert.equal(position.board[7][4].hasMoved, false);
+  assert.equal(position.board[7][0].hasMoved, false);
+  assert.equal(position.board[7][7].hasMoved, false);
+  assert.deepEqual(position.enPassantTarget, { r: 2, c: 3, color: 'b', pawnR: 3, pawnC: 3 });
+  assert.equal(position.halfmove, 7);
+  assert.equal(position.fullmove, 23);
+});
+
+
+test('FEN adapter retains imported move counters until a pawn move or capture resets them', () => {
+  const b = empty();
+  put(b, 7, 4, 'king', 'w'); put(b, 0, 4, 'king', 'b');
+  const knight = { move: { pieceType: 'knight', capture: false } };
+  const state = buildCoreState({ boardState: b, turn: 'b', enPassantTarget: null, moveHistory: [knight], baseHalfmove: 7, baseFullmove: 23, baseTurn: 'b' });
+  assert.equal(state.halfmove, 8);
+  assert.equal(state.fullmove, 24);
+  const reset = buildCoreState({ boardState: b, turn: 'w', enPassantTarget: null, moveHistory: [{ move: { pieceType: 'pawn', capture: false } }], baseHalfmove: 7, baseFullmove: 23, baseTurn: 'b' });
+  assert.equal(reset.halfmove, 0);
+  assert.equal(reset.fullmove, 24);
+});
+
+test('Chess960 FEN adapter preserves castling rights for non-corner rooks', async () => {
+  const { fenToState } = await import('../src/chess/rules.js');
+  const { fenStateToEnginePosition } = await import('../src/chess/engineAdapter.js');
+  const state = fenToState('4k3/8/8/8/8/8/8/1R1K2R1 w BG - 0 1');
+  const position = fenStateToEnginePosition(state);
+  assert.equal(position.board[7][3].type, 'king');
+  assert.equal(position.board[7][3].hasMoved, false);
+  assert.equal(position.board[7][1].hasMoved, false);
+  assert.equal(position.board[7][6].hasMoved, false);
+});
+
+test('FEN adapter marks kings and rooks away from their home squares as moved', async () => {
+  const { fenToState } = await import('../src/chess/rules.js');
+  const { fenStateToEnginePosition } = await import('../src/chess/engineAdapter.js');
+  const state = fenToState('4k3/8/8/8/8/8/4K3/7R w - - 0 1');
+  const position = fenStateToEnginePosition(state);
+  assert.equal(position.board[6][4].hasMoved, true, 'A king away from its home rank cannot regain castling rights by returning');
+  assert.equal(position.board[7][7].hasMoved, true, 'A rook without a castling right cannot regain it by moving back');
+});

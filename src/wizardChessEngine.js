@@ -4,13 +4,13 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { wizardChessAudio } from './wizardChessAudio.ts';
 import { getTranslations, getLanguage, setLanguage as setI18nLanguage, subscribeLanguage } from './i18n.ts';
-import { positionKey as corePositionKey, legalMoves as coreLegalMoves, moveToSan as coreMoveToSan, squareName as coreSquareName, stateToFen as coreStateToFen } from './chess/rules.js';
+import { positionKey as corePositionKey, legalMoves as coreLegalMoves, moveToSan as coreMoveToSan, squareName as coreSquareName, stateToFen as coreStateToFen, fenToState } from './chess/rules.js';
 import { searchBestMove as coreSearchBestMove } from './chess/aiSearch.js';
 import { emitEngineEvent } from './engineBus.ts';
-import { parseNotationToMoves } from './chess/notation.js';
+import { parseNotationToMoves, startingFenFromPgn, variantFromPgn } from './chess/notation.js';
 import { TIME_CONTROLS, DEFAULT_TIME_CONTROL, formatClockTime } from './chess/timeControls.js';
 import { generateChess960BackRow, chess960StartFen as buildChess960StartFen } from './chess/chess960.js';
-import { toCoreBoard as adapterToCoreBoard, buildCoreState as adapterBuildCoreState, halfmoveClock as adapterHalfmoveClock, drawReason } from './chess/engineAdapter.js';
+import { toCoreBoard as adapterToCoreBoard, buildCoreState as adapterBuildCoreState, halfmoveClock as adapterHalfmoveClock, drawReason, fenStateToEnginePosition } from './chess/engineAdapter.js';
 import { createClock, resetClock, addIncrement, stepClock } from './chess/clock.js';
 import { buildPgn } from './chess/pgn.js';
 import { BOARD_STONE_LOOKS } from './boardStoneLooks.js';
@@ -2198,21 +2198,15 @@ export function initWizardChess() {
     }
 
     function recordMoveNotation(color, san, fromR, fromC, toR, toC) {
+      const moveNumber = startingFullmoveNumber + Math.floor(Math.max(0, moveHistory.length - 1) / 2);
       if (color === 'w') {
-        moveHistoryNotation.push({
-          moveNumber: moveHistoryNotation.length + 1,
-          white: san,
-          black: ''
-        });
+        moveHistoryNotation.push({ moveNumber, white: san, black: '' });
       } else {
-        if (moveHistoryNotation.length > 0) {
-          moveHistoryNotation[moveHistoryNotation.length - 1].black = san;
+        const last = moveHistoryNotation[moveHistoryNotation.length - 1];
+        if (last && last.white && !last.black) {
+          last.black = san;
         } else {
-          moveHistoryNotation.push({
-            moveNumber: 1,
-            white: '...',
-            black: san
-          });
+          moveHistoryNotation.push({ moveNumber, white: '', black: san });
         }
       }
       updateMoveHistoryDOM();
@@ -2321,6 +2315,10 @@ export function initWizardChess() {
         savedAt: Date.now(),
         variant: currentVariant,
         chess960LayoutIndex: currentChess960Layout ? currentChess960Layout.layoutIndex : null,
+        startingFen: currentGameStartFen,
+        startingHalfmoveClock,
+        startingFullmoveNumber,
+        startingTurn,
         playerColor,
         timeControl: currentTimeControl,
         difficulty: currentDifficulty,
@@ -2547,7 +2545,7 @@ export function initWizardChess() {
         playerColor,
         difficulty: currentDifficulty,
         variant: currentVariant,
-        startFen: currentVariant === 'chess960' ? chess960StartFen() : null,
+        startFen: currentGameStartFen,
         rows: moveHistoryNotation
       });
     }
@@ -2616,9 +2614,16 @@ export function initWizardChess() {
 
     function applySavedGame(data, entries, liveSnap, notationRows, cleanRepetition) {
       currentVariant = data.variant === 'chess960' ? 'chess960' : 'standard';
+      startingHalfmoveClock = Number.isSafeInteger(data.startingHalfmoveClock) && data.startingHalfmoveClock >= 0 ? data.startingHalfmoveClock : 0;
+      startingFullmoveNumber = Number.isSafeInteger(data.startingFullmoveNumber) && data.startingFullmoveNumber >= 1 ? data.startingFullmoveNumber : 1;
+      startingTurn = data.startingTurn === 'b' ? 'b' : 'w';
+      currentGameStartFen = typeof data.startingFen === 'string' && data.startingFen
+        ? coreStateToFen(fenToState(data.startingFen))
+        : null;
       if (currentVariant === 'chess960') {
         const idx = typeof data.chess960LayoutIndex === 'number' ? data.chess960LayoutIndex : -1;
         currentChess960Layout = generateChess960BackRow(idx);
+        if (!currentGameStartFen) currentGameStartFen = chess960StartFen();
       } else {
         currentChess960Layout = null;
       }
@@ -2753,7 +2758,7 @@ export function initWizardChess() {
     }
 
     function buildCoreState(turn = currentTurn) {
-      return adapterBuildCoreState({ boardState, turn, enPassantTarget, moveHistory });
+      return adapterBuildCoreState({ boardState, turn, enPassantTarget, moveHistory, baseHalfmove: startingHalfmoveClock, baseFullmove: startingFullmoveNumber, baseTurn: startingTurn });
     }
 
     function getHalfmoveClock() {
@@ -2834,6 +2839,10 @@ export function initWizardChess() {
     // =========================================================================
     let currentVariant = 'standard'; // 'standard' | 'chess960'
     let currentChess960Layout = null;
+    let startingHalfmoveClock = 0;
+    let startingFullmoveNumber = 1;
+    let startingTurn = 'w';
+    let currentGameStartFen = null;
 
     // =========================================================================
     // Chess Clocks & Disciplines (Bullet, Blitz, Rapid, Classical, Untimed)
@@ -3034,7 +3043,7 @@ export function initWizardChess() {
       } catch (e) {}
     }
 
-    function resetChessBoard(orientCamera = true, preserveScript = false) {
+    function resetChessBoard(orientCamera = true, preserveScript = false, startingState = null) {
       gameEpoch++;
       if (aiTimer) {
         clearTimeout(aiTimer);
@@ -3077,23 +3086,44 @@ export function initWizardChess() {
         scriptCursor = 0;
       }
 
-      let backRow = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'];
-      if (currentVariant === 'chess960') {
-        if (!currentChess960Layout) {
-          currentChess960Layout = generateChess960BackRow();
+      startingHalfmoveClock = 0;
+      startingFullmoveNumber = 1;
+      startingTurn = 'w';
+      currentGameStartFen = null;
+      if (startingState) {
+        const position = fenStateToEnginePosition(startingState);
+        currentTurn = position.turn;
+        startingHalfmoveClock = position.halfmove;
+        startingFullmoveNumber = position.fullmove;
+        startingTurn = position.turn;
+        currentGameStartFen = coreStateToFen(startingState);
+        enPassantTarget = position.enPassantTarget;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const cell = position.board[r][c];
+            if (!cell) continue;
+            const piece = instantiatePiece(cell.type, cell.color, r, c);
+            piece.hasMoved = cell.hasMoved;
+            boardState[r][c] = piece;
+          }
         }
-        backRow = currentChess960Layout.row;
-      }
-
-      for (let c = 0; c < 8; c++) {
-        boardState[7][c] = instantiatePiece(backRow[c], 'w', 7, c);
-        boardState[6][c] = instantiatePiece('pawn', 'w', 6, c);
-        boardState[1][c] = instantiatePiece('pawn', 'b', 1, c);
-        boardState[0][c] = instantiatePiece(backRow[c], 'b', 0, c);
+      } else {
+        let backRow = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook'];
+        if (currentVariant === 'chess960') {
+          if (!currentChess960Layout) currentChess960Layout = generateChess960BackRow();
+          backRow = currentChess960Layout.row;
+        }
+        for (let c = 0; c < 8; c++) {
+          boardState[7][c] = instantiatePiece(backRow[c], 'w', 7, c);
+          boardState[6][c] = instantiatePiece('pawn', 'w', 6, c);
+          boardState[1][c] = instantiatePiece('pawn', 'b', 1, c);
+          boardState[0][c] = instantiatePiece(backRow[c], 'b', 0, c);
+        }
+        currentGameStartFen = currentVariant === 'chess960' ? chess960StartFen() : null;
       }
 
       repetitionCounts = {};
-      const initialPositionKey = corePositionKey(buildCoreState('w'));
+      const initialPositionKey = corePositionKey(buildCoreState(currentTurn));
       repetitionCounts[initialPositionKey] = 1;
 
       if (orientCamera) {
@@ -5419,7 +5449,14 @@ export function initWizardChess() {
       '1. e4 d5 2. exd5 Qxd5 3. Nc3 Qd8 4. d4 c6 5. Bc4 h6 6. Nf3 Bg4 7. Bxf7+ Kxf7 8. Ne5+ Ke8 9. Qxg4 Nf6 10. Qg6#';
 
     function loadNotationScript(notationStr, options = {}) {
-      const parsed = parseNotationToMoves(notationStr);
+      const startingFen = startingFenFromPgn(notationStr, options);
+      const parsed = parseNotationToMoves(notationStr, options);
+      const declaredVariant = options.variant || variantFromPgn(notationStr);
+      if (startingFen) {
+        currentVariant = String(declaredVariant || 'standard').toLowerCase() === 'chess960' ? 'chess960' : 'standard';
+        currentChess960Layout = null;
+      }
+      const startingState = startingFen ? fenToState(startingFen) : null;
       scriptMoves = parsed;
       scriptCursor = 0;
       scriptDeviated = false;
@@ -5428,7 +5465,7 @@ export function initWizardChess() {
       if (inputEl && notationStr) {
         inputEl.value = notationStr;
       }
-      resetChessBoard(Boolean(options.orientCamera), true);
+      resetChessBoard(Boolean(options.orientCamera), true, startingState);
       updateScriptBarUI();
       return {
         ok: parsed.length > 0,
