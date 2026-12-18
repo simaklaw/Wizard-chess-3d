@@ -639,3 +639,11 @@ test('history after-snapshots record the side to move after the played move', ()
   assert.ok(nextTurn >= 0 && turnAdvance > nextTurn, 'current turn must advance after move completion');
   assert.ok(snapshotAfter > turnAdvance, 'after-snapshot must be captured after the side-to-move changes');
 });
+
+
+test('PGN playback initializes the rendered board from the imported FEN position', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  assert.ok(engineJs.includes('fenStateToEnginePosition(startingState)'), 'Imported FEN must be converted into rendered engine pieces');
+  assert.ok(engineJs.includes('resetChessBoard(Boolean(options.orientCamera), true, startingState)'), 'The starting position must reach board reset');
+  assert.ok(engineJs.includes('currentGameStartFen = coreStateToFen(startingState)'), 'Re-export must retain the imported starting FEN');
+});
