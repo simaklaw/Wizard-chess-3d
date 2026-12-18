@@ -93,3 +93,12 @@ test('Chess960 FEN adapter preserves castling rights for non-corner rooks', asyn
   assert.equal(position.board[7][1].hasMoved, false);
   assert.equal(position.board[7][6].hasMoved, false);
 });
+
+test('FEN adapter marks kings and rooks away from their home squares as moved', async () => {
+  const { fenToState } = await import('../src/chess/rules.js');
+  const { fenStateToEnginePosition } = await import('../src/chess/engineAdapter.js');
+  const state = fenToState('4k3/8/8/8/8/8/4K3/7R w - - 0 1');
+  const position = fenStateToEnginePosition(state);
+  assert.equal(position.board[6][4].hasMoved, true, 'A king away from its home rank cannot regain castling rights by returning');
+  assert.equal(position.board[7][7].hasMoved, true, 'A rook without a castling right cannot regain it by moving back');
+});
