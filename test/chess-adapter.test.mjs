@@ -53,3 +53,19 @@ test('drawReason: insufficient material, fifty-move rule, threefold repetition',
   assert.equal(drawReason(s, { [positionKey(s)]: 2 }), null);
   assert.equal(drawReason(s, { [positionKey(s)]: 3 }), 'threefoldRepetition');
 });
+
+
+test('FEN playback adapter preserves side to move, castling rights and en passant', async () => {
+  const { fenToState } = await import('../src/chess/rules.js');
+  const { fenStateToEnginePosition } = await import('../src/chess/engineAdapter.js');
+  const state = fenToState('r3k2r/8/8/3pP3/8/8/8/R3K2R w KQkq d6 7 23');
+  const position = fenStateToEnginePosition(state);
+  assert.equal(position.turn, 'w');
+  assert.equal(position.board[7][4].type, 'king');
+  assert.equal(position.board[7][4].hasMoved, false);
+  assert.equal(position.board[7][0].hasMoved, false);
+  assert.equal(position.board[7][7].hasMoved, false);
+  assert.deepEqual(position.enPassantTarget, { r: 2, c: 3, color: 'b', pawnR: 3, pawnC: 3 });
+  assert.equal(position.halfmove, 7);
+  assert.equal(position.fullmove, 23);
+});
