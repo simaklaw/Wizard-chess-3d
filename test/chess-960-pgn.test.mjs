@@ -60,7 +60,7 @@ test('PGN: black-to-move starting positions include the full move number and ell
     variant: 'chess960', startFen,
     rows: [{ moveNumber: 17, black: 'e5' }, { moveNumber: 18, white: 'Nf3', black: 'Nc6' }],
   });
-  assert.match(pgn, /17\\.\\.\\. e5 18\\. Nf3 Nc6 \\*/);
+  assert.ok(pgn.includes('17... e5 18. Nf3 Nc6 *'));
   assert.equal(parseNotationToMoves(pgn).length, 3);
 });
 
