@@ -276,7 +276,7 @@ test('PGN: preserves move parsing when a quoted tag value contains a closing bra
     '[Site "Online"]',
     '',
     '1. e4 e5 2. Nf3 Nc6 *'
-  ].join('\\n');
+  ].join('\n');
   const moves = parseNotationToMoves(pgn);
   assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5', 'Nf3', 'Nc6']);
 });
