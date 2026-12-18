@@ -2315,6 +2315,10 @@ export function initWizardChess() {
         savedAt: Date.now(),
         variant: currentVariant,
         chess960LayoutIndex: currentChess960Layout ? currentChess960Layout.layoutIndex : null,
+        startingFen: currentGameStartFen,
+        startingHalfmoveClock,
+        startingFullmoveNumber,
+        startingTurn,
         playerColor,
         timeControl: currentTimeControl,
         difficulty: currentDifficulty,
@@ -2610,6 +2614,10 @@ export function initWizardChess() {
 
     function applySavedGame(data, entries, liveSnap, notationRows, cleanRepetition) {
       currentVariant = data.variant === 'chess960' ? 'chess960' : 'standard';
+      startingHalfmoveClock = Number.isSafeInteger(data.startingHalfmoveClock) && data.startingHalfmoveClock >= 0 ? data.startingHalfmoveClock : 0;
+      startingFullmoveNumber = Number.isSafeInteger(data.startingFullmoveNumber) && data.startingFullmoveNumber >= 1 ? data.startingFullmoveNumber : 1;
+      startingTurn = data.startingTurn === 'b' ? 'b' : 'w';
+      currentGameStartFen = typeof data.startingFen === 'string' && data.startingFen ? coreStateToFen(fenToState(data.startingFen)) : null;
       if (currentVariant === 'chess960') {
         const idx = typeof data.chess960LayoutIndex === 'number' ? data.chess960LayoutIndex : -1;
         currentChess960Layout = generateChess960BackRow(idx);
