@@ -69,3 +69,16 @@ test('FEN playback adapter preserves side to move, castling rights and en passan
   assert.equal(position.halfmove, 7);
   assert.equal(position.fullmove, 23);
 });
+
+
+test('FEN adapter retains imported move counters until a pawn move or capture resets them', () => {
+  const b = empty();
+  put(b, 7, 4, 'king', 'w'); put(b, 0, 4, 'king', 'b');
+  const knight = { move: { pieceType: 'knight', capture: false } };
+  const state = buildCoreState({ boardState: b, turn: 'b', enPassantTarget: null, moveHistory: [knight], baseHalfmove: 7, baseFullmove: 23, baseTurn: 'b' });
+  assert.equal(state.halfmove, 8);
+  assert.equal(state.fullmove, 24);
+  const reset = buildCoreState({ boardState: b, turn: 'w', enPassantTarget: null, moveHistory: [{ move: { pieceType: 'pawn', capture: false } }], baseHalfmove: 7, baseFullmove: 23, baseTurn: 'b' });
+  assert.equal(reset.halfmove, 0);
+  assert.equal(reset.fullmove, 24);
+});
