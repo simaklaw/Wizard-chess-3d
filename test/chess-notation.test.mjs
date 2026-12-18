@@ -268,3 +268,11 @@ test('PGN: preserves the FEN fullmove number when importing from a custom starti
   const moves = parseNotationToMoves(pgn);
   assert.deepEqual(moves.map((move) => move.moveNumber), [17, 18, 18]);
 });
+
+
+test('PGN header helpers expose a custom starting FEN and Chess960 variant', async () => {
+  const { startingFenFromPgn, variantFromPgn } = await import('../src/chess/notation.js');
+  const pgn = '[Event "Imported"]\\n[Variant "Chess960"]\\n[SetUp "1"]\\n[FEN "8/8/8/8/8/8/4k3/4K3 w - - 0 1"]\\n\\n*';
+  assert.equal(startingFenFromPgn(pgn), '8/8/8/8/8/8/4k3/4K3 w - - 0 1');
+  assert.equal(variantFromPgn(pgn), 'chess960');
+});
