@@ -655,3 +655,5 @@ test('Saved imported PGN games retain their original FEN and move counters', () 
   assert.ok(engineJs.includes('startingHalfmoveClock,') && engineJs.includes('startingFullmoveNumber,') && engineJs.includes('startingTurn,'), 'Saved games must retain imported FEN counters and side to move');
   assert.ok(engineJs.includes('coreStateToFen(fenToState(data.startingFen))'), 'Restored games must validate and restore their original starting FEN');
 });
+
+

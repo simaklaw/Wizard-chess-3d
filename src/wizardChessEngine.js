@@ -2886,6 +2886,9 @@ export function initWizardChess() {
         turnText.textContent = winnerColor === 'w' ? t.timeOutWhiteWins : t.timeOutBlackWins;
       }
       triggerCheckmateSequence(winnerColor === 'w' ? 'b' : 'w', winnerColor);
+      // Persist the completed timeout result after the winner has been recorded.
+      // Otherwise a reload can restore the last move as an unfinished game.
+      saveGameToStorage();
       announceGameEnd(winnerColor === playerColor ? 'win' : 'loss', 'timeout', winnerColor);
     }
 
