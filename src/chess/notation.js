@@ -49,7 +49,7 @@ function tokenizeNotation(notationText) {
   const cleaned = String(notationText || '')
     // PGN escape lines begin with '%' in column 1 and are ignored by readers.
     .replace(/^%[^\r\n]*(?:\r?\n|$)/gm, ' ')
-    .replace(/^[ \\t]*\\[[A-Za-z][A-Za-z0-9_]*[ \\t]+\"(?:[^\"\\\\]|\\\\.)*\"\\][ \\t]*$/gm, ' ')
+    .replace(/^[ \t]*\[[A-Za-z][A-Za-z0-9_]*[ \t]+"(?:[^"\\]|\\.)*"\][ \t]*$/gm, ' ')
     .replace(/\{[^}]*\}/g, ' ')
     .replace(/;[^\n]*/g, ' ')
     .replace(/\$\d+/g, ' ');
