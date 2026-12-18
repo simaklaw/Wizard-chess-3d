@@ -655,3 +655,15 @@ test('Saved imported PGN games retain their original FEN and move counters', () 
   assert.ok(engineJs.includes('startingHalfmoveClock,') && engineJs.includes('startingFullmoveNumber,') && engineJs.includes('startingTurn,'), 'Saved games must retain imported FEN counters and side to move');
   assert.ok(engineJs.includes('coreStateToFen(fenToState(data.startingFen))'), 'Restored games must validate and restore their original starting FEN');
 });
+
+test('timeout victory is saved with the completed result before the page can reload', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  const timeoutStart = engineJs.indexOf('function triggerTimeoutVictory(winnerColor)');
+  const timeoutEnd = engineJs.indexOf('function resetChessClocks()', timeoutStart);
+  assert.ok(timeoutStart >= 0 && timeoutEnd > timeoutStart, 'timeout victory handler must be present');
+  const timeoutHandler = engineJs.slice(timeoutStart, timeoutEnd);
+  const choreography = timeoutHandler.indexOf('triggerCheckmateSequence(');
+  const save = timeoutHandler.indexOf('saveGameToStorage();', choreography);
+  assert.ok(choreography >= 0, 'timeout victory must trigger its end-game sequence');
+  assert.ok(save > choreography, 'timeout result must be saved after winnerColor is set by the end-game sequence');
+});
