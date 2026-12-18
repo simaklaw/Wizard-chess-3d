@@ -46,7 +46,7 @@ export function halfmoveClock(moveHistory, baseHalfmove = 0) {
     if (m.pieceType === 'pawn' || m.capture) break;
     n++;
   }
-  return n;
+  return n + (n === moveHistory.length ? baseHalfmove : 0);
 }
 
 /** Castling rights: an unmoved king on its home rank plus each unmoved same-colour rook on it. */
@@ -70,8 +70,8 @@ export function buildCoreState({ boardState, turn, enPassantTarget, moveHistory,
     turn,
     castling: castlingRights(boardState),
     ep: enPassantTarget ? { r: enPassantTarget.r, c: enPassantTarget.c } : null,
-    halfmove: halfmoveClock(moveHistory),
-    fullmove: Math.floor(moveHistory.length / 2) + 1
+    halfmove: halfmoveClock(moveHistory, baseHalfmove),
+    fullmove: baseFullmove + Math.floor((moveHistory.length + (baseTurn === 'b' ? 1 : 0)) / 2)
   };
 }
 
