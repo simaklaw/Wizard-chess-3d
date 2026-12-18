@@ -608,6 +608,11 @@ test('Checkmate fall replay restores the king and attacker before a second chore
   assert.ok(engineJs.includes('boardState[saved.kingR][saved.kingC] = saved.kingPiece;'), 'replay must restore the fallen king to the board state');
   assert.ok(engineJs.includes('saved.kingPiece.mesh.quaternion.identity();'), 'replay must reset the fallen king transform');
   assert.ok(engineJs.includes('attackerPiece = replayData.attackerPiece;'), 'replay must reuse the original checkmating attacker');
+  assert.ok(engineJs.includes("attackerToR = lastMove ? lastMove.toR"), "replay must remember the attacker's actual post-move square");
+  assert.ok(engineJs.includes("boardState[saved.attackerToR][saved.attackerToC] = saved.attackerPiece;"), "replay must restore the attacker on its post-move square");
+  const attackerSquareClear = engineJs.indexOf('boardState[replay.attackerToR][replay.attackerToC] = null;');
+  const kingSquareOccupy = engineJs.indexOf('boardState[kingR][kingC] = attackerPiece;', attackerSquareClear);
+  assert.ok(attackerSquareClear >= 0 && kingSquareOccupy > attackerSquareClear, "the attacker must leave its original square before occupying the fallen King square");
   assert.ok(engineJs.includes('activeMoveTweens.indexOf(checkmateState.tween)'), 'replay must stop an earlier fall tween before restarting');
   assert.ok(engineJs.includes('checkmateState.replay = null;'), 'new games must clear stale replay state');
   assert.ok(engineJs.includes('pieceTints = {'), 'piece models must have controlled per-type visual differentiation');
