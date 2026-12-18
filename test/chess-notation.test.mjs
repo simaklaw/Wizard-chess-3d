@@ -264,7 +264,7 @@ test('PGN: preserves the FEN fullmove number when importing from a custom starti
     '[FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 17"]',
     '',
     '17... e5 18. Nf3 Nc6 *'
-  ].join('\\n');
+  ].join('\n');
   const moves = parseNotationToMoves(pgn);
   assert.deepEqual(moves.map((move) => move.moveNumber), [17, 18, 18]);
 });
