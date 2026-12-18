@@ -268,3 +268,15 @@ test('PGN: preserves the FEN fullmove number when importing from a custom starti
   const moves = parseNotationToMoves(pgn);
   assert.deepEqual(moves.map((move) => move.moveNumber), [17, 18, 18]);
 });
+
+
+test('PGN: preserves move parsing when a quoted tag value contains a closing bracket', () => {
+  const pgn = [
+    '[Event "Training ] session"]',
+    '[Site "Online"]',
+    '',
+    '1. e4 e5 2. Nf3 Nc6 *'
+  ].join('\\n');
+  const moves = parseNotationToMoves(pgn);
+  assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5', 'Nf3', 'Nc6']);
+});
