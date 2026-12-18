@@ -101,3 +101,20 @@ test('clock: flag falls exactly once, increment and reset behave', () => {
   resetClock(c, 300);
   assert.deepEqual([c.white, c.black, c.running, c.flagFallen], [300, 300, false, false]);
 });
+
+
+test('PGN: standard games from a custom starting position export SetUp and FEN', () => {
+  const startFen = 'k7/8/8/8/8/8/8/R5K1 w - - 0 1';
+  const pgn = buildPgn({
+    result: '*',
+    date: new Date(2026, 11, 18),
+    playerColor: 'w',
+    difficulty: 'master',
+    variant: 'standard',
+    startFen,
+    rows: [{ moveNumber: 1, white: 'Ra7+' }]
+  });
+  assert.ok(pgn.includes('[SetUp "1"]'));
+  assert.ok(pgn.includes('[FEN "' + startFen + '"]'));
+  assert.equal(parseNotationToMoves(pgn).length, 1);
+});

@@ -31,10 +31,13 @@ export function buildPgn(g) {
   lines.push('[Black "' + pgnEscape(g.playerColor === 'b' ? 'Player' : aiName) + '"]');
   if (g.variant === 'chess960') {
     lines.push('[Variant "Chess960"]');
-    if (g.startFen) {
-      lines.push('[SetUp "1"]');
-      lines.push('[FEN "' + pgnEscape(g.startFen) + '"]');
-    }
+  }
+  // Any non-standard starting position must travel with the PGN, not just
+  // Chess960. Otherwise a standard-variant game imported from a custom FEN
+  // cannot be replayed from its original position after export.
+  if (g.startFen) {
+    lines.push('[SetUp "1"]');
+    lines.push('[FEN "' + pgnEscape(g.startFen) + '"]');
   }
   lines.push('[Result "' + g.result + '"]');
 
