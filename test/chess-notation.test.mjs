@@ -279,7 +279,7 @@ test('PGN header helpers expose a custom starting FEN and Chess960 variant', asy
     '[FEN "4k3/8/8/8/8/8/8/4K3 w - - 0 1"]',
     '',
     '*'
-  ].join('\\n');
+  ].join('\n');
   assert.equal(startingFenFromPgn(pgn), '4k3/8/8/8/8/8/8/4K3 w - - 0 1');
   assert.equal(variantFromPgn(pgn), 'chess960');
 });
