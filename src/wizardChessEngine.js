@@ -2617,7 +2617,9 @@ export function initWizardChess() {
       startingHalfmoveClock = Number.isSafeInteger(data.startingHalfmoveClock) && data.startingHalfmoveClock >= 0 ? data.startingHalfmoveClock : 0;
       startingFullmoveNumber = Number.isSafeInteger(data.startingFullmoveNumber) && data.startingFullmoveNumber >= 1 ? data.startingFullmoveNumber : 1;
       startingTurn = data.startingTurn === 'b' ? 'b' : 'w';
-      currentGameStartFen = typeof data.startingFen === 'string' && data.startingFen ? coreStateToFen(fenToState(data.startingFen)) : null;
+      currentGameStartFen = typeof data.startingFen === 'string' && data.startingFen
+        ? coreStateToFen(fenToState(data.startingFen))
+        : (currentVariant === 'chess960' ? chess960StartFen() : null);
       if (currentVariant === 'chess960') {
         const idx = typeof data.chess960LayoutIndex === 'number' ? data.chess960LayoutIndex : -1;
         currentChess960Layout = generateChess960BackRow(idx);
