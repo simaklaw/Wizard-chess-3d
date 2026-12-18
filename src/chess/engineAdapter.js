@@ -16,10 +16,10 @@ export function fenStateToEnginePosition(state) {
     if (!piece) return null;
     const home = piece.color === 'w' ? 7 : 0;
     let hasMoved = false;
-    if (piece.type === 'k' && r === home) {
-      hasMoved = !Object.values(state.castling[piece.color] || {}).some(Boolean);
-    } else if (piece.type === 'r' && r === home) {
-      hasMoved = !Boolean(state.castling[piece.color]?.[c]);
+    if (piece.type === 'k') {
+      hasMoved = r !== home || !Object.values(state.castling[piece.color] || {}).some(Boolean);
+    } else if (piece.type === 'r') {
+      hasMoved = r !== home || !Boolean(state.castling[piece.color]?.[c]);
     }
     return { type: CORE_TYPE_TO_ENGINE[piece.type], color: piece.color, hasMoved };
   }));
