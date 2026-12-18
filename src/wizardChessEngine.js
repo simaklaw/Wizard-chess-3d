@@ -2652,6 +2652,17 @@ export function initWizardChess() {
         if (checkmateState.winnerColor) {
           checkmateState.defeatedColor = w === 'w' ? 'b' : 'w';
           showCheckmateBanner(w, checkmateState.defeatedColor);
+        } else {
+          // A saved draw has no winner banner. Rebuild its visible result text
+          // from the restored position and repetition counters instead.
+          const turnText = document.getElementById('turn-text');
+          const legalMoves = getAllLegalMoves(currentTurn);
+          const drawMessage = legalMoves.length > 0 ? getDrawMessage() : null;
+          if (turnText && drawMessage) {
+            turnText.textContent = drawMessage;
+          } else if (turnText && legalMoves.length === 0 && !isKingInCheck(currentTurn, boardState)) {
+            turnText.textContent = getTranslations().stalemateDraw;
+          }
         }
       }
       updateMoveHistoryDOM();

@@ -677,3 +677,13 @@ test('restored finished games show the saved winner banner', () => {
   assert.match(restoreHandler, /if\s*\(gameOver\)[\s\S]*?checkmateState\.winnerColor/);
   assert.match(restoreHandler, /showCheckmateBanner\(/, 'restoring a finished win must restore the visible end-game banner');
 });
+
+test('restored finished draws show their draw result instead of a blank turn status', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  const restoreStart = engineJs.indexOf('function applySavedGame(');
+  const restoreEnd = engineJs.indexOf('// Interactive Move History Position Preview', restoreStart);
+  assert.ok(restoreStart >= 0 && restoreEnd > restoreStart, 'saved-game restore handler must be present');
+  const restoreHandler = engineJs.slice(restoreStart, restoreEnd);
+  assert.match(restoreHandler, /getDrawMessage\(/, 'restored rule-based draws must recover their translated result message');
+  assert.match(restoreHandler, /stalemateDraw/, 'restored stalemate must recover its result message');
+});
