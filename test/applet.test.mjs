@@ -647,3 +647,11 @@ test('PGN playback initializes the rendered board from the imported FEN position
   assert.ok(engineJs.includes('resetChessBoard(Boolean(options.orientCamera), true, startingState)'), 'The starting position must reach board reset');
   assert.ok(engineJs.includes('currentGameStartFen = coreStateToFen(startingState)'), 'Re-export must retain the imported starting FEN');
 });
+
+
+test('Saved imported PGN games retain their original FEN and move counters', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  assert.ok(engineJs.includes('startingFen: currentGameStartFen'), 'Saved games must retain the original PGN starting FEN');
+  assert.ok(engineJs.includes('startingHalfmoveClock,') && engineJs.includes('startingFullmoveNumber,') && engineJs.includes('startingTurn,'), 'Saved games must retain imported FEN counters and side to move');
+  assert.ok(engineJs.includes('coreStateToFen(fenToState(data.startingFen))'), 'Restored games must validate and restore their original starting FEN');
+});
