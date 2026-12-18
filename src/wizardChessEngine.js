@@ -6762,6 +6762,9 @@ export function initWizardChess() {
         currentTurn = 'w';
         return executeChessMove(4, 4, 3, 3);
       },
+      getBoardStateSummary: () => boardState.map((row) => row.map((piece) => (
+        piece ? { type: piece.type, color: piece.color, r: piece.r, c: piece.c } : null
+      ))),
       getState: () => ({
         gameMode,
         scriptedGameActive,
