@@ -27,17 +27,6 @@ test('parses the default director game: SAN, captures, check suffixes', () => {
   assert.equal(moves[3].moveNumber, 2, 'ply 4 belongs to move number 2');
 });
 
-test('PGN: preserves move parsing when a quoted tag value contains a closing bracket', () => {
-  const pgn = [
-    '[Event "Training ] session"]',
-    '[Site "Online"]',
-    '',
-    '1. e4 e5 2. Nf3 Nc6 *'
-  ].join('\n');
-  const moves = parseNotationToMoves(pgn);
-  assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5', 'Nf3', 'Nc6']);
-});
-
 test('parses UCI moves and castling', () => {
   const moves = parseNotationToMoves('e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1');
   assert.equal(moves.length, 7);
@@ -280,3 +269,28 @@ test('PGN: preserves the FEN fullmove number when importing from a custom starti
   assert.deepEqual(moves.map((move) => move.moveNumber), [17, 18, 18]);
 });
 
+
+test('PGN header helpers expose a custom starting FEN and Chess960 variant', async () => {
+  const { startingFenFromPgn, variantFromPgn } = await import('../src/chess/notation.js');
+  const pgn = [
+    '[Event "Imported"]',
+    '[Variant "Chess960"]',
+    '[SetUp "1"]',
+    '[FEN "4k3/8/8/8/8/8/8/4K3 w - - 0 1"]',
+    '',
+    '*'
+  ].join('\n');
+  assert.equal(startingFenFromPgn(pgn), '4k3/8/8/8/8/8/8/4K3 w - - 0 1');
+  assert.equal(variantFromPgn(pgn), 'chess960');
+});
+
+test('PGN: preserves move parsing when a quoted tag value contains a closing bracket', () => {
+  const pgn = [
+    '[Event "Training ] session"]',
+    '[Site "Online"]',
+    '',
+    '1. e4 e5 2. Nf3 Nc6 *'
+  ].join('\n');
+  const moves = parseNotationToMoves(pgn);
+  assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5', 'Nf3', 'Nc6']);
+});
