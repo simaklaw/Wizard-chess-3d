@@ -49,7 +49,7 @@ function tokenizeNotation(notationText) {
   const cleaned = String(notationText || '')
     // PGN escape lines begin with '%' in column 1 and are ignored by readers.
     .replace(/^%[^\r\n]*(?:\r?\n|$)/gm, ' ')
-    .replace(/^[ \t]*\[[A-Za-z][A-Za-z0-9_]*[ \t]+"(?:[^"\\]|\\.)*"\][ \t]*$/gm, ' ')
+    .replace(/^[ \\t]*\\[[A-Za-z][A-Za-z0-9_]*[ \\t]+\"(?:[^\"\\\\]|\\\\.)*\"\\][ \\t]*$/gm, ' ')
     .replace(/\{[^}]*\}/g, ' ')
     .replace(/;[^\n]*/g, ' ')
     .replace(/\$\d+/g, ' ');
@@ -174,7 +174,7 @@ function findSanMove(state, moves, rawTok) {
  *   fromR, fromC, toR, toC, pieceType, capture, promotion }
  */
 /** Reads PGN tag pairs from the header only, preserving explicit caller override. */
-function startingFenFromPgn(notationText, options) {
+export function startingFenFromPgn(notationText, options = {}) {
   if (options.fen) return options.fen;
 
   const headerTags = [];
@@ -211,6 +211,21 @@ function startingFenFromPgn(notationText, options) {
   if (fen) throw new Error('Invalid PGN: FEN tag requires SetUp "1"');
   if (setup !== null && setup !== '0') {
     throw new Error('Invalid PGN: unsupported SetUp value "' + setup + '"');
+  }
+  return null;
+}
+
+
+
+/** Returns the PGN Variant tag when it appears in the header. */
+export function variantFromPgn(notationText) {
+  for (const line of String(notationText || '').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    if (/^%/.test(line)) continue;
+    const tag = trimmed.match(/^\[Variant[ \t]+"((?:[^"\\]|\\.)*)"\][ \t]*$/i);
+    if (tag) return tag[1].replace(/\\(["\\])/g, '$1').toLowerCase() === 'chess960' ? 'chess960' : 'standard';
+    if (!trimmed.startsWith('[')) break;
   }
   return null;
 }
