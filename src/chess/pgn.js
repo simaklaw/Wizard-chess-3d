@@ -41,7 +41,11 @@ export function buildPgn(g) {
   const words = [];
   for (const row of g.rows) {
     if (row.white) words.push(row.moveNumber + '. ' + row.white);
-    if (row.black) words.push(String(row.black));
+    if (row.black) {
+      // When a game starts with Black to move (or a row has no White move),
+      // PGN requires the move number followed by three dots.
+      words.push(row.white ? String(row.black) : row.moveNumber + '... ' + row.black);
+    }
   }
   words.push(g.result);
 

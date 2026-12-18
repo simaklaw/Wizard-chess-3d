@@ -50,6 +50,20 @@ test('PGN: tags are escaped and the export re-imports to the same moves', () => 
   assert.equal(parseNotationToMoves(pgn).length, 5);
 });
 
+test('PGN: black-to-move starting positions include the full move number and ellipsis', () => {
+  const fenFields = chess960StartFen(generateChess960BackRow(100)).split(' ');
+  fenFields[1] = 'b';
+  fenFields[5] = '17';
+  const startFen = fenFields.join(' ');
+  const pgn = buildPgn({
+    result: '*', date: new Date(2026, 11, 18), playerColor: 'w', difficulty: 'master',
+    variant: 'chess960', startFen,
+    rows: [{ moveNumber: 17, black: 'e5' }],
+  });
+  assert.ok(pgn.includes('17... e5 *'));
+  assert.equal(parseNotationToMoves(pgn).length, 1);
+});
+
 test('PGN: Chess960 export embeds SetUp/FEN and long games wrap at 80 columns', () => {
   const rows = Array.from({ length: 40 }, (_, i) => ({ moveNumber: i + 1, white: 'Nf3', black: 'Ng8' }));
   const fen = chess960StartFen(generateChess960BackRow(100));
