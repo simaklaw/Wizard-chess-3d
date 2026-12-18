@@ -667,3 +667,13 @@ test('timeout victory is saved with the completed result before the page can rel
   assert.ok(choreography >= 0, 'timeout victory must trigger its end-game sequence');
   assert.ok(save > choreography, 'timeout result must be saved after winnerColor is set by the end-game sequence');
 });
+
+test('restored finished games show the saved winner banner', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  const restoreStart = engineJs.indexOf('function applySavedGame(');
+  const restoreEnd = engineJs.indexOf('// Interactive Move History Position Preview', restoreStart);
+  assert.ok(restoreStart >= 0 && restoreEnd > restoreStart, 'saved-game restore handler must be present');
+  const restoreHandler = engineJs.slice(restoreStart, restoreEnd);
+  assert.match(restoreHandler, /if\s*\(gameOver\)[\s\S]*?checkmateState\.winnerColor/);
+  assert.match(restoreHandler, /showCheckmateBanner\(/, 'restoring a finished win must restore the visible end-game banner');
+});
