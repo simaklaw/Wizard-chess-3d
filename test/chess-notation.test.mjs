@@ -283,3 +283,14 @@ test('PGN header helpers expose a custom starting FEN and Chess960 variant', asy
   assert.equal(startingFenFromPgn(pgn), '4k3/8/8/8/8/8/8/4K3 w - - 0 1');
   assert.equal(variantFromPgn(pgn), 'chess960');
 });
+
+test('PGN: preserves move parsing when a quoted tag value contains a closing bracket', () => {
+  const pgn = [
+    '[Event "Training ] session"]',
+    '[Site "Online"]',
+    '',
+    '1. e4 e5 2. Nf3 Nc6 *'
+  ].join('\n');
+  const moves = parseNotationToMoves(pgn);
+  assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5', 'Nf3', 'Nc6']);
+});
