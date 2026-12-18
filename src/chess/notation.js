@@ -255,7 +255,7 @@ export function parseNotationToMoves(notationText, options = {}) {
     parsedMoves.push({
       index: parsedMoves.length,
       ply: parsedMoves.length + 1,
-      moveNumber: Math.floor(parsedMoves.length / 2) + 1,
+      moveNumber: state.fullmove,
       color: state.turn,
       san: rawTok,
       fromR: matched.from.r,
