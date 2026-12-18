@@ -6730,6 +6730,13 @@ export function initWizardChess() {
         scriptedGameActive = false;
         gameEndRecorded = false;
         scriptDeviated = false;
+        // A custom scenario is an isolated test position, not a continuation
+        // of the smoke test's earlier scripted game. Stale history would make
+        // checkmate replay select an attacker destination from an unrelated move.
+        moveHistory.length = 0;
+        moveHistoryNotation.length = 0;
+        capturedByWhite = [];
+        capturedByBlack = [];
         preMoveHighlightTask = null;
         clearCheckmateSequence();
         clearSquareHighlights();
