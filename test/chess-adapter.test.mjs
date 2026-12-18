@@ -82,3 +82,14 @@ test('FEN adapter retains imported move counters until a pawn move or capture re
   assert.equal(reset.halfmove, 0);
   assert.equal(reset.fullmove, 24);
 });
+
+test('Chess960 FEN adapter preserves castling rights for non-corner rooks', async () => {
+  const { fenToState } = await import('../src/chess/rules.js');
+  const { fenStateToEnginePosition } = await import('../src/chess/engineAdapter.js');
+  const state = fenToState('4k3/8/8/8/8/8/8/1R1K2R1 w BG - 0 1');
+  const position = fenStateToEnginePosition(state);
+  assert.equal(position.board[7][3].type, 'king');
+  assert.equal(position.board[7][3].hasMoved, false);
+  assert.equal(position.board[7][1].hasMoved, false);
+  assert.equal(position.board[7][6].hasMoved, false);
+});
