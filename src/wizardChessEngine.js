@@ -2619,10 +2619,11 @@ export function initWizardChess() {
       startingTurn = data.startingTurn === 'b' ? 'b' : 'w';
       currentGameStartFen = typeof data.startingFen === 'string' && data.startingFen
         ? coreStateToFen(fenToState(data.startingFen))
-        : (currentVariant === 'chess960' ? chess960StartFen() : null);
+        : null;
       if (currentVariant === 'chess960') {
         const idx = typeof data.chess960LayoutIndex === 'number' ? data.chess960LayoutIndex : -1;
         currentChess960Layout = generateChess960BackRow(idx);
+        if (!currentGameStartFen) currentGameStartFen = chess960StartFen();
       } else {
         currentChess960Layout = null;
       }
