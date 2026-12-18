@@ -26,6 +26,8 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+        env:
+          VITE_EXPOSE_TEST_API: '1'
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Run Playwright smoke tests
