@@ -8,13 +8,37 @@
 import { insufficientMaterial, positionKey } from './rules.js';
 
 const ENGINE_TYPE_TO_CORE = { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', king: 'k' };
+const CORE_TYPE_TO_ENGINE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+
+/** Convert a validated rules-core FEN state into the engine's renderable board shape. */
+export function fenStateToEnginePosition(state) {
+  const board = state.board.map((row, r) => row.map((piece, c) => {
+    if (!piece) return null;
+    const home = piece.color === 'w' ? 7 : 0;
+    let hasMoved = false;
+    if (piece.type === 'k' && r === home) {
+      hasMoved = !Object.values(state.castling[piece.color] || {}).some(Boolean);
+    } else if (piece.type === 'r' && r === home) {
+      hasMoved = !Boolean(state.castling[piece.color]?.[c]);
+    }
+    return { type: CORE_TYPE_TO_ENGINE[piece.type], color: piece.color, hasMoved };
+  }));
+  const enPassantTarget = state.ep ? {
+    r: state.ep.r,
+    c: state.ep.c,
+    color: state.turn === 'w' ? 'b' : 'w',
+    pawnR: state.ep.r + (state.turn === 'w' ? 1 : -1),
+    pawnC: state.ep.c
+  } : null;
+  return { board, turn: state.turn, enPassantTarget, halfmove: state.halfmove, fullmove: state.fullmove };
+}
 
 export function toCoreBoard(boardState) {
   return boardState.map((row) => row.map((p) => (p ? { type: ENGINE_TYPE_TO_CORE[p.type], color: p.color } : null)));
 }
 
 /** Plies since the last pawn move or capture (fifty-move rule counter). */
-export function halfmoveClock(moveHistory) {
+export function halfmoveClock(moveHistory, baseHalfmove = 0) {
   let n = 0;
   for (let i = moveHistory.length - 1; i >= 0; i--) {
     const m = moveHistory[i] && moveHistory[i].move;
@@ -40,7 +64,7 @@ export function castlingRights(boardState) {
   return castling;
 }
 
-export function buildCoreState({ boardState, turn, enPassantTarget, moveHistory }) {
+export function buildCoreState({ boardState, turn, enPassantTarget, moveHistory, baseHalfmove = 0, baseFullmove = 1, baseTurn = 'w' }) {
   return {
     board: toCoreBoard(boardState),
     turn,
