@@ -5792,10 +5792,12 @@ export function initWizardChess() {
         checkmateState.tween = null;
         const saved = replayData;
         boardState[saved.kingR][saved.kingC] = saved.kingPiece;
-        if (saved.attackerPiece && saved.attackerFromR != null && saved.attackerFromC != null) {
-          boardState[saved.attackerFromR][saved.attackerFromC] = saved.attackerPiece;
-          saved.attackerPiece.r = saved.attackerFromR;
-          saved.attackerPiece.c = saved.attackerFromC;
+        if (saved.attackerPiece && saved.attackerToR != null && saved.attackerToC != null) {
+          // The attacker starts the replay on the square where its checkmating
+          // move actually landed, not on the move's original source square.
+          boardState[saved.attackerToR][saved.attackerToC] = saved.attackerPiece;
+          saved.attackerPiece.r = saved.attackerToR;
+          saved.attackerPiece.c = saved.attackerToC;
           saved.attackerPiece.mesh.position.copy(saved.attackerStartPos);
           saved.attackerPiece.mesh.rotation.set(0, saved.attackerYaw, 0);
           playPieceClip(saved.attackerPiece, 'Idle', true, 0.12);
@@ -5873,16 +5875,16 @@ export function initWizardChess() {
       const homePos = boardToWorld(kingR, kingC);
       if (!replayData) {
         const lastMove = moveHistory[moveHistory.length - 1]?.move || null;
-        const attackerFromR = lastMove ? lastMove.fromR : null;
-        const attackerFromC = lastMove ? lastMove.fromC : null;
+        const attackerToR = lastMove ? lastMove.toR : (attackerPiece ? attackerPiece.r : null);
+        const attackerToC = lastMove ? lastMove.toC : (attackerPiece ? attackerPiece.c : null);
         checkmateState.replay = {
           kingPiece,
           kingR,
           kingC,
           kingHomePos: homePos.clone(),
           attackerPiece,
-          attackerFromR,
-          attackerFromC,
+          attackerToR,
+          attackerToC,
           attackerStartPos: attackerStartPos ? attackerStartPos.clone() : null,
           attackerYaw: attackerPiece?.mesh?.rotation.y || 0
         };
@@ -6102,6 +6104,19 @@ export function initWizardChess() {
             kingPiece.mixer.stopAllAction();
           }
           if (attackerPiece && attackerPiece.mesh) {
+            // Transfer the logical piece from its actual post-move square to the
+            // King's square. Leaving both entries populated duplicates one piece
+            // in boardState and breaks the next replay / move generation.
+            const replay = checkmateState.replay;
+            if (
+              replay &&
+              replay.attackerToR != null &&
+              replay.attackerToC != null &&
+              (replay.attackerToR !== kingR || replay.attackerToC !== kingC) &&
+              boardState[replay.attackerToR][replay.attackerToC] === attackerPiece
+            ) {
+              boardState[replay.attackerToR][replay.attackerToC] = null;
+            }
             attackerPiece.mesh.position.copy(homePos);
             attackerPiece.mesh.rotation.y = actualWinner === 'w' ? Math.PI : 0;
             attackerPiece.r = kingR;
