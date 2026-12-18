@@ -22,6 +22,16 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     executeChessMove: (f: number, fc: number, t: number, tc: number) => boolean;
     stepBy: (seconds: number, steps?: number) => void;
     getMoveHistoryNotation: () => Array<{ moveNumber: number }>;
+    setupCustomScenario: (pieces: Array<{ type: string; color: string; r: number; c: number }>, turn?: string) => void;
+    triggerCheckmateSequence: (defeatedColor: string, winnerColor: string) => boolean;
+    getState: () => {
+      checkmateState: {
+        phase: string;
+        kingFallAngleDeg: number;
+        replay: { attackerToR: number | null; attackerToC: number | null } | null;
+      };
+    };
+    getBoardStateSummary: () => Array<Array<{ type: string; color: string; r: number; c: number } | null>>;
   };
   await page.waitForFunction(() => Boolean((window as unknown as { wizardChess?: object }).wizardChess), null as unknown as string, { timeout: 180000, polling: 1000 });
   // The board becomes real only after the async asset load; retry the tour
@@ -91,4 +101,75 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   await expect(page.locator('#btn-drawer-close')).toBeVisible();
   await page.locator('#btn-drawer-close').click();
   await expect(page.locator('#side-drawer')).not.toHaveClass(/open/);
+
+  // Exercise the real king-fall choreography twice in the same WebGL session.
+  // A rook on e8 attacks the White King on e1; the second run must restore the
+  // original board squares before starting and transfer the attacker only once.
+  const replay = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess;
+    if (!api || typeof api.setupCustomScenario !== 'function' ||
+        typeof api.triggerCheckmateSequence !== 'function' ||
+        typeof api.getBoardStateSummary !== 'function') {
+      return { available: false };
+    }
+
+    api.setupCustomScenario([
+      { type: 'king', color: 'w', r: 7, c: 4 },
+      { type: 'rook', color: 'b', r: 0, c: 4 },
+      { type: 'king', color: 'b', r: 0, c: 0 }
+    ], 'w');
+
+    const started = api.triggerCheckmateSequence('w', 'b');
+    api.stepBy(2.1, 42);
+    const firstState = api.getState();
+    const firstBoard = api.getBoardStateSummary();
+    const first = {
+      phase: firstState.checkmateState.phase,
+      angle: firstState.checkmateState.kingFallAngleDeg,
+      kingSquare: firstBoard[7][4],
+      attackerSquare: firstBoard[0][4]
+    };
+
+    const restarted = api.triggerCheckmateSequence('w', 'b');
+    const restartState = api.getState();
+    const restartBoard = api.getBoardStateSummary();
+    const reset = {
+      phase: restartState.checkmateState.phase,
+      angle: restartState.checkmateState.kingFallAngleDeg,
+      kingSquare: restartBoard[7][4],
+      attackerSquare: restartBoard[0][4]
+    };
+
+    api.stepBy(2.1, 42);
+    const secondState = api.getState();
+    const secondBoard = api.getBoardStateSummary();
+    const second = {
+      phase: secondState.checkmateState.phase,
+      angle: secondState.checkmateState.kingFallAngleDeg,
+      kingSquare: secondBoard[7][4],
+      attackerSquare: secondBoard[0][4]
+    };
+
+    return { available: true, started, restarted, first, reset, second };
+  });
+
+  expect(replay.available, 'checkmate replay test API must be available').toBe(true);
+  if (!replay.available) throw new Error('checkmate replay test API is unavailable');
+  expect(replay.started).toBe(true);
+  expect(replay.first.phase).toBe('fallen');
+  expect(replay.first.angle).toBeGreaterThan(80);
+  expect(replay.first.attackerSquare).toBeNull();
+  expect(replay.first.kingSquare).toMatchObject({ type: 'rook', color: 'b' });
+
+  expect(replay.restarted).toBe(true);
+  expect(replay.reset.phase).toBe('stagger');
+  expect(replay.reset.angle).toBe(0);
+  expect(replay.reset.kingSquare).toMatchObject({ type: 'king', color: 'w' });
+  expect(replay.reset.attackerSquare).toMatchObject({ type: 'rook', color: 'b' });
+
+  expect(replay.second.phase).toBe('fallen');
+  expect(replay.second.angle).toBeGreaterThan(80);
+  expect(replay.second.attackerSquare).toBeNull();
+  expect(replay.second.kingSquare).toMatchObject({ type: 'rook', color: 'b' });
+
 });
