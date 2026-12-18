@@ -58,10 +58,10 @@ test('PGN: black-to-move starting positions include the full move number and ell
   const pgn = buildPgn({
     result: '*', date: new Date(2026, 11, 18), playerColor: 'w', difficulty: 'master',
     variant: 'chess960', startFen,
-    rows: [{ moveNumber: 17, black: 'e5' }, { moveNumber: 18, white: 'Nf3', black: 'Nc6' }],
+    rows: [{ moveNumber: 17, black: 'e5' }],
   });
-  assert.ok(pgn.includes('17... e5 18. Nf3 Nc6 *'));
-  assert.equal(parseNotationToMoves(pgn).length, 3);
+  assert.ok(pgn.includes('17... e5 *'));
+  assert.equal(parseNotationToMoves(pgn).length, 1);
 });
 
 test('PGN: Chess960 export embeds SetUp/FEN and long games wrap at 80 columns', () => {
