@@ -219,12 +219,12 @@ export function startingFenFromPgn(notationText, options = {}) {
 
 /** Returns the PGN Variant tag when it appears in the header. */
 export function variantFromPgn(notationText) {
-  for (const line of String(notationText || '').split(/\\r?\\n/)) {
+  for (const line of String(notationText || '').split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed) continue;
     if (/^%/.test(line)) continue;
-    const tag = trimmed.match(/^\\[Variant[ \\t]+"((?:[^"\\\\]|\\\\.)*)"\\][ \\t]*$/i);
-    if (tag) return tag[1].replace(/\\\\(["\\\\])/g, '$1').toLowerCase() === 'chess960' ? 'chess960' : 'standard';
+    const tag = trimmed.match(/^\[Variant[ \t]+"((?:[^"\\]|\\.)*)"\][ \t]*$/i);
+    if (tag) return tag[1].replace(/\\(["\\])/g, '$1').toLowerCase() === 'chess960' ? 'chess960' : 'standard';
     if (!trimmed.startsWith('[')) break;
   }
   return null;
