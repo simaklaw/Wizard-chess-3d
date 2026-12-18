@@ -51,9 +51,13 @@ test('PGN: tags are escaped and the export re-imports to the same moves', () => 
 });
 
 test('PGN: black-to-move starting positions include the full move number and ellipsis', () => {
+  const fenFields = chess960StartFen(generateChess960BackRow(100)).split(' ');
+  fenFields[1] = 'b';
+  fenFields[5] = '17';
+  const startFen = fenFields.join(' ');
   const pgn = buildPgn({
     result: '*', date: new Date(2026, 11, 18), playerColor: 'w', difficulty: 'master',
-    variant: 'chess960', startFen: 'rkrnnbqb/pppppppp/8/8/8/8/PPPPPPPP/RKRNNBQB b AaCc - 0 17',
+    variant: 'chess960', startFen,
     rows: [{ moveNumber: 17, black: 'e5' }, { moveNumber: 18, white: 'Nf3', black: 'Nc6' }],
   });
   assert.match(pgn, /17\\.\\.\\. e5 18\\. Nf3 Nc6 \\*/);
