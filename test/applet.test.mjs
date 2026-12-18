@@ -674,6 +674,6 @@ test('restored finished games show the saved winner banner', () => {
   const restoreEnd = engineJs.indexOf('// Interactive Move History Position Preview', restoreStart);
   assert.ok(restoreStart >= 0 && restoreEnd > restoreStart, 'saved-game restore handler must be present');
   const restoreHandler = engineJs.slice(restoreStart, restoreEnd);
-  assert.match(restoreHandler, /if\\s*\\(gameOver\\)[\\s\\S]*?checkmateState\\.winnerColor/);
-  assert.match(restoreHandler, /showCheckmateBanner\\(/, 'restoring a finished win must restore the visible end-game banner');
+  assert.match(restoreHandler, /if\s*\(gameOver\)[\s\S]*?checkmateState\.winnerColor/);
+  assert.match(restoreHandler, /showCheckmateBanner\(/, 'restoring a finished win must restore the visible end-game banner');
 });
