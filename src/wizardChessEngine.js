@@ -2649,6 +2649,10 @@ export function initWizardChess() {
       if (gameOver) {
         const w = data.result && data.result.winnerColor;
         checkmateState.winnerColor = w === 'w' || w === 'b' ? w : null;
+        if (checkmateState.winnerColor) {
+          checkmateState.defeatedColor = w === 'w' ? 'b' : 'w';
+          showCheckmateBanner(w, checkmateState.defeatedColor);
+        }
       }
       updateMoveHistoryDOM();
       try {
