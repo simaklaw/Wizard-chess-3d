@@ -4416,6 +4416,14 @@ export function initWizardChess() {
       }
       if (typeof updateScriptBarUI === 'function') updateScriptBarUI();
 
+      // Freeze the active player's clock for the visual hand-off. The
+      // opponent's clock starts only after finishMove commits the new turn.
+      const resumeClockAfterMove = chessClock.running && currentTimeControl !== 'untimed';
+      if (resumeClockAfterMove) {
+        chessClock.running = false;
+        updateClockDOM();
+      }
+
       isAnimatingMove = true;
       activeCamTransition = null;
       clearSquareHighlights();
@@ -4811,10 +4819,9 @@ export function initWizardChess() {
           orbitControls.update();
         }
 
-        if (currentTimeControl !== 'untimed') {
+        if (resumeClockAfterMove) {
           const inc = TIME_CONTROLS[currentTimeControl]?.increment || 0;
           addIncrement(chessClock, piece.color, inc);
-          chessClock.running = true;
           updateClockDOM();
         }
 
@@ -4871,6 +4878,11 @@ export function initWizardChess() {
 
         isAnimatingMove = false;
         updateTurnUI();
+        // A terminal result (checkmate/draw) must keep the clock stopped.
+        if (resumeClockAfterMove && !gameOver) {
+          chessClock.running = true;
+          updateClockDOM();
+        }
         saveGameToStorage();
         maybeScheduleAIMove();
       }
