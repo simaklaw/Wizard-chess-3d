@@ -6730,6 +6730,13 @@ export function initWizardChess() {
         scriptedGameActive = false;
         gameEndRecorded = false;
         scriptDeviated = false;
+        // A custom scenario is an isolated test position, not a continuation
+        // of the smoke test's earlier scripted game. Stale history would make
+        // checkmate replay select an attacker destination from an unrelated move.
+        moveHistory.length = 0;
+        moveHistoryNotation.length = 0;
+        capturedByWhite = [];
+        capturedByBlack = [];
         preMoveHighlightTask = null;
         clearCheckmateSequence();
         clearSquareHighlights();
@@ -6762,6 +6769,9 @@ export function initWizardChess() {
         currentTurn = 'w';
         return executeChessMove(4, 4, 3, 3);
       },
+      getBoardStateSummary: () => boardState.map((row) => row.map((piece) => (
+        piece ? { type: piece.type, color: piece.color, r: piece.r, c: piece.c } : null
+      ))),
       getState: () => ({
         gameMode,
         scriptedGameActive,
