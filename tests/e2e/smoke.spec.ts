@@ -22,6 +22,15 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     executeChessMove: (f: number, fc: number, t: number, tc: number) => boolean;
     stepBy: (seconds: number, steps?: number) => void;
     getMoveHistoryNotation: () => Array<{ moveNumber: number }>;
+    setTimeControl: (key: string) => void;
+    startMatchClocks: () => void;
+    getClockState: () => {
+      timeControl: string;
+      whiteSeconds: number;
+      blackSeconds: number;
+      isRunning: boolean;
+      flagFallen: boolean;
+    };
     setupCustomScenario: (pieces: Array<{ type: string; color: string; r: number; c: number }>, turn?: string) => void;
     triggerCheckmateSequence: (defeatedColor: string, winnerColor: string) => boolean;
     getState: () => {
@@ -30,6 +39,8 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
         kingFallAngleDeg: number;
         replay: { attackerToR: number | null; attackerToC: number | null } | null;
       };
+      currentTurn: string;
+      isAnimatingMove: boolean;
     };
     getBoardStateSummary: () => Array<Array<{ type: string; color: string; r: number; c: number } | null>>;
   };
@@ -101,6 +112,56 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   await expect(page.locator('#btn-drawer-close')).toBeVisible();
   await page.locator('#btn-drawer-close').click();
   await expect(page.locator('#side-drawer')).not.toHaveClass(/open/);
+
+  // The mover's clock must stop as soon as their move is accepted. The
+  // animation is a visual hand-off: it must not charge the mover for time
+  // spent waiting for the piece choreography to finish.
+  const clockHandoff = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess;
+    if (!api || typeof api.setupCustomScenario !== 'function' ||
+        typeof api.setTimeControl !== 'function' ||
+        typeof api.startMatchClocks !== 'function' ||
+        typeof api.getClockState !== 'function') {
+      throw new Error('chess clock test API is unavailable');
+    }
+
+    api.setupCustomScenario([
+      { type: 'king', color: 'w', r: 7, c: 4 },
+      { type: 'rook', color: 'w', r: 7, c: 7 },
+      { type: 'king', color: 'b', r: 0, c: 0 },
+      { type: 'rook', color: 'b', r: 0, c: 7 }
+    ], 'w');
+    api.setTimeControl('bullet_1_0');
+    api.startMatchClocks();
+    const before = api.getClockState();
+    const accepted = api.executeChessMove(7, 7, 6, 7);
+    api.stepBy(0.2, 8);
+    const during = api.getClockState();
+    const duringState = api.getState();
+
+    api.stepBy(0.8, 16);
+    const after = api.getClockState();
+    const afterState = api.getState();
+    return {
+      accepted,
+      before,
+      during,
+      duringAnimating: duringState.isAnimatingMove,
+      after,
+      afterTurn: afterState.currentTurn,
+      afterAnimating: afterState.isAnimatingMove
+    };
+  });
+
+  expect(clockHandoff.accepted).toBe(true);
+  expect(clockHandoff.duringAnimating).toBe(true);
+  expect(clockHandoff.during.isRunning).toBe(false);
+  expect(clockHandoff.during.whiteSeconds).toBeCloseTo(clockHandoff.before.whiteSeconds, 5);
+  expect(clockHandoff.afterAnimating).toBe(false);
+  expect(clockHandoff.afterTurn).toBe('b');
+  expect(clockHandoff.after.isRunning).toBe(true);
+  expect(clockHandoff.after.whiteSeconds).toBeCloseTo(clockHandoff.before.whiteSeconds, 5);
+
 
   // Exercise the real king-fall choreography twice in the same WebGL session.
   // A rook on e8 attacks the White King on e1; the second run must restore the
