@@ -22,6 +22,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     executeChessMove: (f: number, fc: number, t: number, tc: number) => boolean;
     stepBy: (seconds: number, steps?: number) => void;
     getMoveHistoryNotation: () => Array<{ moveNumber: number }>;
+    undoMove: () => boolean;
     setTimeControl: (key: string) => void;
     startMatchClocks: () => void;
     getClockState: () => {
@@ -162,6 +163,38 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(clockHandoff.after.isRunning).toBe(true);
   expect(clockHandoff.after.whiteSeconds).toBeCloseTo(clockHandoff.before.whiteSeconds, 5);
 
+
+  // Undo must restore the exact board occupancy, not leave the moved piece
+  // on its destination while also recreating it on the origin square.
+  const undoRestore = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess;
+    if (!api || typeof api.setupCustomScenario !== 'function' ||
+        typeof api.setTimeControl !== 'function' ||
+        typeof api.undoMove !== 'function' ||
+        typeof api.getBoardStateSummary !== 'function') {
+      throw new Error('undo snapshot test API is unavailable');
+    }
+
+    api.setupCustomScenario([
+      { type: 'king', color: 'w', r: 7, c: 4 },
+      { type: 'rook', color: 'w', r: 7, c: 7 },
+      { type: 'king', color: 'b', r: 0, c: 0 }
+    ], 'w');
+    api.setTimeControl('untimed');
+    const accepted = api.executeChessMove(7, 7, 6, 7);
+    api.stepBy(1.0, 20);
+    const afterMove = api.getBoardStateSummary();
+    const undone = api.undoMove();
+    const afterUndo = api.getBoardStateSummary();
+    return { accepted, afterMove, undone, afterUndo };
+  });
+
+  expect(undoRestore.accepted).toBe(true);
+  expect(undoRestore.afterMove[7][7]).toBeNull();
+  expect(undoRestore.afterMove[6][7]).toMatchObject({ type: 'rook', color: 'w' });
+  expect(undoRestore.undone).toBe(true);
+  expect(undoRestore.afterUndo[7][7]).toMatchObject({ type: 'rook', color: 'w' });
+  expect(undoRestore.afterUndo[6][7]).toBeNull();
 
   // Exercise the real king-fall choreography twice in the same WebGL session.
   // A rook on e8 attacks the White King on e1; the second run must restore the
