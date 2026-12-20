@@ -4869,7 +4869,6 @@ export function initWizardChess() {
         if (moveHistory.length > 0) {
           const curEntry = moveHistory[moveHistory.length - 1];
           curEntry.san = san;
-          curEntry.snapshotAfter = captureBoardSnapshot();
           curEntry.positionKeyAfter = corePositionKey(buildCoreState(nextTurn));
           repetitionCounts[curEntry.positionKeyAfter] = (repetitionCounts[curEntry.positionKeyAfter] || 0) + 1;
         }
@@ -4882,6 +4881,12 @@ export function initWizardChess() {
         if (resumeClockAfterMove && !gameOver) {
           chessClock.running = true;
           updateClockDOM();
+        }
+        // Persist the stable post-move state: terminal result first, then the
+        // opponent's clock hand-off for non-terminal moves.
+        const curEntry = moveHistory[moveHistory.length - 1];
+        if (curEntry) {
+          curEntry.snapshotAfter = captureBoardSnapshot();
         }
         saveGameToStorage();
         maybeScheduleAIMove();
