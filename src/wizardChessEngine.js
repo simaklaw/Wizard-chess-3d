@@ -4884,8 +4884,9 @@ export function initWizardChess() {
         }
         // Persist the stable post-move state: terminal result first, then the
         // opponent's clock hand-off for non-terminal moves.
-        if (moveHistory.length > 0) {
-          moveHistory[moveHistory.length - 1].snapshotAfter = captureBoardSnapshot();
+        const curEntry = moveHistory[moveHistory.length - 1];
+        if (curEntry) {
+          curEntry.snapshotAfter = captureBoardSnapshot();
         }
         saveGameToStorage();
         maybeScheduleAIMove();
