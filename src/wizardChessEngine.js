@@ -2241,8 +2241,10 @@ export function initWizardChess() {
       }
       preMoveHighlightTask = null;
       activeMoveTweens.length = 0;
+      // Remove the previous position before recreating snapshot pieces. This
+      // also releases a detached checkmated king before its replay reference is cleared.
+      clearAllPieces();
       clearCheckmateSequence();
-      clearAllArcaneEffects();
       impactFlashLight.intensity = 0;
       impactFlashLight.visible = false;
       if (activeDuelSavedCam) {
