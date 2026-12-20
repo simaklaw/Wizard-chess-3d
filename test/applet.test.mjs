@@ -692,3 +692,18 @@ test('restored finished draws show their draw result instead of a blank turn sta
   assert.match(restoreHandler, /getDrawMessage\(/, 'restored rule-based draws must recover their translated result message');
   assert.match(restoreHandler, /stalemateDraw/, 'restored stalemate must recover its result message');
 });
+
+
+test('history after-snapshot is captured after end-state detection and clock hand-off', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  const finishMoveStart = engineJs.indexOf('function finishMove()');
+  const finishMoveEnd = engineJs.indexOf('function stepMove', finishMoveStart);
+  assert.ok(finishMoveStart >= 0 && finishMoveEnd > finishMoveStart, 'finishMove must be present');
+  const finishMove = engineJs.slice(finishMoveStart, finishMoveEnd);
+  const endStateUpdate = finishMove.indexOf('updateTurnUI();');
+  const clockResume = finishMove.indexOf('if (resumeClockAfterMove && !gameOver)');
+  const afterSnapshot = finishMove.indexOf('snapshotAfter = captureBoardSnapshot();');
+  assert.ok(endStateUpdate >= 0, 'the completed turn must resolve its terminal state');
+  assert.ok(clockResume > endStateUpdate, 'the clock must resume only after the terminal state is known');
+  assert.ok(afterSnapshot > clockResume, 'history must capture the stable post-move state after clock hand-off');
+});
