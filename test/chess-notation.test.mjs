@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseNotationToMoves } from '../src/chess/notation.js';
+import { parseNotationToMoves, variantForPgnImport } from '../src/chess/notation.js';
 
 test('parses the default director game: SAN, captures, check suffixes', () => {
   const pgn =
@@ -321,4 +321,12 @@ test('rejects PGN variant tags that this rules engine cannot replay', async () =
   assert.equal(variantFromPgn('[Variant "Chess960"]'), 'chess960');
   assert.throws(() => variantFromPgn('[Variant "Crazyhouse"]'), /Unsupported PGN variant: Crazyhouse/);
   assert.throws(() => parseNotationToMoves('[Variant "Crazyhouse"]\n1. e4'), /Unsupported PGN variant: Crazyhouse/);
+});
+
+
+test('PGN import resolves Standard by default instead of retaining a previous Chess960 mode', () => {
+  assert.equal(variantForPgnImport('[Variant "Chess960"]'), 'chess960');
+  assert.equal(variantForPgnImport('[Variant "Standard"]'), 'standard');
+  assert.equal(variantForPgnImport('1. e4 e5'), 'standard',
+    'a PGN without a Variant tag uses the Standard starting position');
 });
