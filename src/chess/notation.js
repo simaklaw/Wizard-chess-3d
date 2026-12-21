@@ -236,9 +236,12 @@ export function variantFromPgn(notationText) {
 }
 
 export function parseNotationToMoves(notationText, options = {}) {
-  variantFromPgn(notationText);
-  const tokens = tokenizeNotation(notationText);
+  const variant = variantFromPgn(notationText);
   const startingFen = startingFenFromPgn(notationText, options);
+  if (variant === 'chess960' && !startingFen) {
+    throw new Error('Chess960 PGN requires a SetUp "1" tag and FEN header');
+  }
+  const tokens = tokenizeNotation(notationText);
   let state = startingFen ? fenToState(startingFen) : createInitialState();
 
   const parsedMoves = [];
