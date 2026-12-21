@@ -306,11 +306,11 @@ test('rejects Chess960 PGN imports without an explicit starting FEN', () => {
 test('rejects duplicate or conflicting PGN Variant tags', async () => {
   const { variantFromPgn } = await import('../src/chess/notation.js');
   assert.throws(
-    () => variantFromPgn(['[Variant "Standard"]', '[Variant "Chess960"]', '', '1. e4'].join('\\n')),
+    () => variantFromPgn(['[Variant "Standard"]', '[Variant "Chess960"]', '', '1. e4'].join('\n')),
     /Invalid PGN: duplicate Variant tag/,
   );
   assert.throws(
-    () => variantFromPgn(['[Variant "Chess960"]', '[Variant "Chess960"]', '', '*'].join('\\n')),
+    () => variantFromPgn(['[Variant "Chess960"]', '[Variant "Chess960"]', '', '*'].join('\n')),
     /Invalid PGN: duplicate Variant tag/,
   );
 });
