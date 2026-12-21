@@ -251,6 +251,12 @@ export function variantFromPgn(notationText) {
   throw new Error('Unsupported PGN variant: ' + name);
 }
 
+/** Resolves the rules variant for a newly imported PGN (PGN defaults to Standard). */
+export function variantForPgnImport(notationText, options = {}) {
+  const declaredVariant = options.variant || variantFromPgn(notationText);
+  return String(declaredVariant || 'standard').toLowerCase() === 'chess960' ? 'chess960' : 'standard';
+}
+
 export function parseNotationToMoves(notationText, options = {}) {
   const variant = variantFromPgn(notationText);
   const startingFen = startingFenFromPgn(notationText, options);
