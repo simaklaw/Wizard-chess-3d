@@ -298,7 +298,7 @@ test('PGN: preserves move parsing when a quoted tag value contains a closing bra
 
 test('rejects Chess960 PGN imports without an explicit starting FEN', () => {
   assert.throws(
-    () => parseNotationToMoves('[Variant "Chess960"]\\n1. e4'),
+    () => parseNotationToMoves(['[Variant "Chess960"]', '1. e4'].join('\n')),
     /Chess960 PGN requires a SetUp "1" tag and FEN header/,
   );
 });
