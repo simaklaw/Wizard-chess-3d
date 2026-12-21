@@ -294,3 +294,12 @@ test('PGN: preserves move parsing when a quoted tag value contains a closing bra
   const moves = parseNotationToMoves(pgn);
   assert.deepEqual(moves.map((move) => move.san), ['e4', 'e5', 'Nf3', 'Nc6']);
 });
+
+
+test('rejects PGN variant tags that this rules engine cannot replay', async () => {
+  const { variantFromPgn } = await import('../src/chess/notation.js');
+  assert.equal(variantFromPgn('[Variant "Standard"]'), 'standard');
+  assert.equal(variantFromPgn('[Variant "Chess960"]'), 'chess960');
+  assert.throws(() => variantFromPgn('[Variant "Crazyhouse"]'), /Unsupported PGN variant: Crazyhouse/);
+  assert.throws(() => parseNotationToMoves('[Variant "Crazyhouse"]\n1. e4'), /Unsupported PGN variant: Crazyhouse/);
+});

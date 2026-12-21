@@ -224,13 +224,19 @@ export function variantFromPgn(notationText) {
     if (!trimmed) continue;
     if (/^%/.test(line)) continue;
     const tag = trimmed.match(/^\[Variant[ \t]+"((?:[^"\\]|\\.)*)"\][ \t]*$/i);
-    if (tag) return tag[1].replace(/\\(["\\])/g, '$1').toLowerCase() === 'chess960' ? 'chess960' : 'standard';
+    if (tag) {
+      const variant = tag[1].replace(/\\(["\\])/g, '$1').toLowerCase();
+      if (variant === 'chess960') return 'chess960';
+      if (variant === 'standard') return 'standard';
+      throw new Error('Unsupported PGN variant: ' + tag[1]);
+    }
     if (!trimmed.startsWith('[')) break;
   }
   return null;
 }
 
 export function parseNotationToMoves(notationText, options = {}) {
+  variantFromPgn(notationText);
   const tokens = tokenizeNotation(notationText);
   const startingFen = startingFenFromPgn(notationText, options);
   let state = startingFen ? fenToState(startingFen) : createInitialState();
