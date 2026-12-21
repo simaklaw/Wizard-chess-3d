@@ -707,3 +707,11 @@ test('history after-snapshot is captured after end-state detection and clock han
   assert.ok(clockResume > endStateUpdate, 'the clock must resume only after the terminal state is known');
   assert.ok(afterSnapshot > clockResume, 'history must capture the stable post-move state after clock hand-off');
 });
+
+test('Chess960 castling rook is excluded from stationary trajectory blockers', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  assert.ok(
+    engineJs.includes('other !== piece && other !== captured && other !== castleRook && other.mesh'),
+    'the rook moving during castling must not block or deflect the king trajectory as a stationary bystander'
+  );
+});
