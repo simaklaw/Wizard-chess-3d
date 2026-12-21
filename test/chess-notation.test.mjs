@@ -301,5 +301,5 @@ test('rejects PGN variant tags that this rules engine cannot replay', async () =
   assert.equal(variantFromPgn('[Variant "Standard"]'), 'standard');
   assert.equal(variantFromPgn('[Variant "Chess960"]'), 'chess960');
   assert.throws(() => variantFromPgn('[Variant "Crazyhouse"]'), /Unsupported PGN variant: Crazyhouse/);
-  assert.throws(() => parseNotationToMoves('[Variant "Crazyhouse"]\\n1. e4'), /Unsupported PGN variant: Crazyhouse/);
+  assert.throws(() => parseNotationToMoves('[Variant "Crazyhouse"]\n1. e4'), /Unsupported PGN variant: Crazyhouse/);
 });
