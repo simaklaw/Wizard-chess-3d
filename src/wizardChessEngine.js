@@ -7,7 +7,7 @@ import { getTranslations, getLanguage, setLanguage as setI18nLanguage, subscribe
 import { positionKey as corePositionKey, legalMoves as coreLegalMoves, moveToSan as coreMoveToSan, squareName as coreSquareName, stateToFen as coreStateToFen, fenToState } from './chess/rules.js';
 import { searchBestMove as coreSearchBestMove } from './chess/aiSearch.js';
 import { emitEngineEvent } from './engineBus.ts';
-import { parseNotationToMoves, startingFenFromPgn, variantFromPgn } from './chess/notation.js';
+import { parseNotationToMoves, startingFenFromPgn, variantForPgnImport } from './chess/notation.js';
 import { TIME_CONTROLS, DEFAULT_TIME_CONTROL, formatClockTime } from './chess/timeControls.js';
 import { generateChess960BackRow, chess960StartFen as buildChess960StartFen } from './chess/chess960.js';
 import { toCoreBoard as adapterToCoreBoard, buildCoreState as adapterBuildCoreState, halfmoveClock as adapterHalfmoveClock, drawReason, fenStateToEnginePosition } from './chess/engineAdapter.js';
@@ -5488,11 +5488,10 @@ export function initWizardChess() {
     function loadNotationScript(notationStr, options = {}) {
       const startingFen = startingFenFromPgn(notationStr, options);
       const parsed = parseNotationToMoves(notationStr, options);
-      const declaredVariant = options.variant || variantFromPgn(notationStr);
-      if (startingFen) {
-        currentVariant = String(declaredVariant || 'standard').toLowerCase() === 'chess960' ? 'chess960' : 'standard';
-        currentChess960Layout = null;
-      }
+      // Every imported PGN starts from its declared variant; an omitted
+      // Variant tag means Standard, not "keep the previous game's mode".
+      currentVariant = variantForPgnImport(notationStr, options);
+      currentChess960Layout = null;
       const startingState = startingFen ? fenToState(startingFen) : null;
       scriptMoves = parsed;
       scriptCursor = 0;
