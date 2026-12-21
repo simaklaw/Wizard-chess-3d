@@ -219,20 +219,36 @@ export function startingFenFromPgn(notationText, options = {}) {
 
 /** Returns the PGN Variant tag when it appears in the header. */
 export function variantFromPgn(notationText) {
+  const variants = [];
+  let headerStarted = false;
   for (const line of String(notationText || '').split(/\r?\n/)) {
     const trimmed = line.trim();
-    if (!trimmed) continue;
-    if (/^%/.test(line)) continue;
-    const tag = trimmed.match(/^\[Variant[ \t]+"((?:[^"\\]|\\.)*)"\][ \t]*$/i);
-    if (tag) {
-      const variant = tag[1].replace(/\\(["\\])/g, '$1').toLowerCase();
-      if (variant === 'chess960') return 'chess960';
-      if (variant === 'standard') return 'standard';
-      throw new Error('Unsupported PGN variant: ' + tag[1]);
+    if (!trimmed) {
+      if (headerStarted) break;
+      continue;
     }
-    if (!trimmed.startsWith('[')) break;
+    if (/^%/.test(line)) continue;
+    const tag = trimmed.match(/^\[([A-Za-z][A-Za-z0-9_]*)[ \t]+"((?:[^"\\]|\\.)*)"\][ \t]*$/);
+    if (!tag) {
+      if (trimmed.startsWith('[')) throw new Error('Invalid PGN: malformed tag pair');
+      break;
+    }
+    headerStarted = true;
+    if (tag[1].toLowerCase() === 'variant') {
+      variants.push(tag[2].replace(/\\(["\\])/g, '$1'));
+    }
   }
-  return null;
+
+  if (variants.length > 1) {
+    throw new Error('Invalid PGN: duplicate Variant tag');
+  }
+  if (variants.length === 0) return null;
+
+  const name = variants[0];
+  const variant = name.toLowerCase();
+  if (variant === 'chess960') return 'chess960';
+  if (variant === 'standard') return 'standard';
+  throw new Error('Unsupported PGN variant: ' + name);
 }
 
 export function parseNotationToMoves(notationText, options = {}) {
