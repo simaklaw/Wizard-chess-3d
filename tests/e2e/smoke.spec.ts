@@ -282,7 +282,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       '[FEN "' + fen + '"]',
       '',
       '1. O-O *'
-    ].join('\\n');
+    ].join('\n');
     const loaded = api.loadNotation(pgn, { orientCamera: false });
     const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
     if (highlight) highlight.checked = true;
