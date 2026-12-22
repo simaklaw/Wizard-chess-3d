@@ -52,7 +52,7 @@ test('Chess960 UCI castling targets the rook origin, not the king destination', 
     '[FEN "' + fen + '"]',
     '',
     '1. ' + move + ' *'
-  ].join('\\n');
+  ].join('\n');
 
   const [castle] = parseNotationToMoves(pgnFor('f1h1'));
   assert.equal(castle.castle, 'k');
