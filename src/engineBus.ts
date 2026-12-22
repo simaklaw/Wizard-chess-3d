@@ -44,7 +44,7 @@ export interface EngineEventMap {
   /** A game reached its final state (single finish per game, from the engine). */
   gameEnded: {
     result: 'win' | 'loss' | 'draw';
-    reason: 'checkmate' | 'stalemate' | 'draw' | 'timeout';
+    reason: 'checkmate' | 'stalemate' | 'draw' | 'timeout' | 'fiftyMoveRule' | 'threefoldRepetition' | 'fivefoldRepetition' | 'seventyFiveMoveRule' | 'insufficientMaterial';
     winnerColor: 'w' | 'b' | null;
     gameMode: string;
     difficulty: string;
