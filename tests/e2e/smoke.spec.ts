@@ -371,6 +371,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       const accepted = api.stepScriptForward();
       api.stepBy(1.6, 40);
       const board = api.getBoardStateSummary();
+      const state = api.getState();
       return {
         name,
         loaded,
@@ -378,10 +379,21 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
         kingOnG1: board[7][6],
         rookOnF1: board[7][5],
         h1: board[7][7],
+        gameOver: state.gameOver,
+        isAnimatingMove: state.isAnimatingMove,
+        currentTurn: state.currentTurn,
+        historyLength: api.getMoveHistoryNotation().length,
       };
     });
   });
 
+  const failedSpecialCastle = specialCastles.find((result) =>
+    !result.loaded?.ok || !result.accepted || result.kingOnG1?.type !== 'king' ||
+    result.rookOnF1?.type !== 'rook' || result.h1 !== null
+  );
+  if (failedSpecialCastle) {
+    throw new Error(`Chess960 special-castling state mismatch: ${JSON.stringify(failedSpecialCastle)}`);
+  }
   expect(specialCastles).toHaveLength(3);
   for (const result of specialCastles) {
     expect(result.loaded, result.name).toMatchObject({ ok: true, count: 1 });
@@ -416,7 +428,10 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       loaded,
       steps,
       reason: api.getDrawClaimReason(),
-      gameOverBeforeClaim: api.getState().gameOver
+      gameOverBeforeClaim: api.getState().gameOver,
+      menuTogglePresent: Boolean(document.getElementById('btn-menu-toggle')),
+      rootPresent: Boolean(document.getElementById('root')),
+      bodyClass: document.body.className
     };
   });
 
@@ -424,6 +439,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(repetition.steps.every(Boolean)).toBe(true);
   expect(repetition.reason).toBe('threefoldRepetition');
   expect(repetition.gameOverBeforeClaim).toBe(false);
+  expect(repetition.menuTogglePresent, `UI state after repetition: ${JSON.stringify(repetition)}`).toBe(true);
   await page.locator('#btn-menu-toggle').click();
   await expect(page.locator('#btn-claim-draw')).toBeVisible();
   await page.locator('#btn-claim-draw').click();
