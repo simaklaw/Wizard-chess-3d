@@ -208,26 +208,45 @@ test('promotion: four choices, SAN, underpromotion', () => {
 // Draw rules
 // ---------------------------------------------------------------------------
 
-test('fifty-move rule is detected', () => {
-  const state = fenToState('k7/8/8/8/8/8/8/K6R w - - 100 60');
-  const status = gameStatus(state);
-  assert.equal(status.result, 'draw');
-  assert.equal(status.reason, 'fifty-move');
+test('50-move threshold is claimable and 75-move threshold is automatic', () => {
+  const at99 = fenToState('k7/8/8/8/8/8/8/K6R w - - 99 60');
+  const at100 = fenToState('k7/8/8/8/8/8/8/K6R w - - 100 60');
+  const at149 = fenToState('k7/8/8/8/8/8/8/K6R w - - 149 76');
+  const at150 = fenToState('k7/8/8/8/8/8/8/K6R w - - 150 76');
+
+  assert.equal(gameStatus(at99).claimableReason, null);
+  assert.equal(gameStatus(at100).result, 'ongoing');
+  assert.equal(gameStatus(at100).claimableReason, 'fifty-move');
+  assert.equal(gameStatus(at149).result, 'ongoing');
+  assert.equal(gameStatus(at149).claimableReason, 'fifty-move');
+  assert.equal(gameStatus(at150).result, 'draw');
+  assert.equal(gameStatus(at150).reason, 'seventy-five-move');
 });
 
-test('insufficient material: K vs K, K+B vs K, same-color bishops', () => {
-  assert.equal(gameStatus(fenToState('k7/8/8/8/8/8/8/K7 w - - 0 1')).result, 'draw');
-  assert.equal(gameStatus(fenToState('k7/8/8/8/8/8/8/K6B w - - 0 1')).result, 'draw');
+test('insufficient material is automatic, but opposite-colored bishops are not dead', () => {
+  assert.equal(gameStatus(fenToState('k7/8/8/8/8/8/8/K7 w - - 0 1')).reason, 'insufficient-material');
+  assert.equal(gameStatus(fenToState('k7/8/8/8/8/8/8/K6B w - - 0 1')).reason, 'insufficient-material');
   assert.equal(gameStatus(fenToState('k1b5/8/8/8/8/8/8/2K2B2 w - - 0 1')).reason, 'insufficient-material');
   // Opposite-colored bishops are NOT an automatic draw.
   assert.equal(gameStatus(fenToState('kb6/8/8/8/8/8/8/2K2B2 w - - 0 1')).result, 'ongoing');
 });
 
-test('threefold repetition via positionKey counting', () => {
+test('threefold repetition is claimable; fivefold repetition is automatic', () => {
   const state = createInitialState();
   const key = positionKey(state);
-  assert.equal(gameStatus(state, { [key]: 3 }).reason, 'threefold');
-  assert.equal(gameStatus(state, { [key]: 2 }).result, 'ongoing');
+  assert.equal(gameStatus(state, { [key]: 2 }).claimableReason, null);
+  assert.equal(gameStatus(state, { [key]: 3 }).result, 'ongoing');
+  assert.equal(gameStatus(state, { [key]: 3 }).claimableReason, 'threefold');
+  assert.equal(gameStatus(state, { [key]: 4 }).claimableReason, 'threefold');
+  assert.equal(gameStatus(state, { [key]: 5 }).result, 'draw');
+  assert.equal(gameStatus(state, { [key]: 5 }).reason, 'fivefold');
+});
+
+test('checkmate takes priority over an automatic 75-move draw', () => {
+  const checkmateAt75Moves = fenToState('rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 150 3');
+  const status = gameStatus(checkmateAt75Moves);
+  assert.equal(status.result, 'checkmate');
+  assert.equal(status.winner, 'b');
 });
 
 // ---------------------------------------------------------------------------
