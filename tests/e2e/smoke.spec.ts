@@ -50,7 +50,10 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     };
     getBoardStateSummary: () => Array<Array<{ type: string; color: string; r: number; c: number } | null>>;
     getDrawClaimReason: () => 'fiftyMoveRule' | 'threefoldRepetition' | null;
+    getClaimableDrawIntendedMoves: () => Array<{ move: { from: { r: number; c: number }; to: { r: number; c: number } }; reason: 'fiftyMoveRule' | 'threefoldRepetition' }>;
     claimDraw: () => boolean;
+    claimDrawByMoveText: (text: string) => { ok: boolean; reason?: string };
+    getGameFen: () => string | null;
   };
   await page.waitForFunction(() => Boolean((window as unknown as { wizardChess?: object }).wizardChess), null as unknown as string, { timeout: 180000, polling: 1000 });
   // The board becomes real only after the async asset load; retry the tour
@@ -529,5 +532,53 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(seventyFive.gameOver).toBe(true);
   expect(seventyFive.claimReason).toBeNull();
   expect(seventyFive.resultText).toMatch(/seventy-five|75 ходов/i);
+
+  // FIDE Article 9.3.1: claim before the declared quiet move completes 50 moves.
+  const intendedFifty = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess!;
+    const originalFen = '4k3/8/8/8/8/8/8/4K2R w - - 99 50';
+    const pgn = [
+      '[SetUp "1"]',
+      '[FEN "' + originalFen + '"]',
+      '',
+      '1. Rh2 *'
+    ].join('\\n');
+    const loaded = api.loadNotation(pgn, { orientCamera: false });
+    const candidates = api.getClaimableDrawIntendedMoves();
+    return {
+      loaded,
+      originalFen,
+      currentFen: api.getGameFen(),
+      candidateFound: candidates.some(({ move, reason }) =>
+        move.from.r === 7 && move.from.c === 7 &&
+        move.to.r === 6 && move.to.c === 7 &&
+        reason === 'fiftyMoveRule'
+      ),
+      gameOverBeforeClaim: api.getState().gameOver
+    };
+  });
+  expect(intendedFifty.loaded).toMatchObject({ ok: true, count: 1 });
+  expect(intendedFifty.currentFen).toBe(intendedFifty.originalFen);
+  expect(intendedFifty.candidateFound).toBe(true);
+  expect(intendedFifty.gameOverBeforeClaim).toBe(false);
+
+  await page.locator('#btn-menu-toggle').click();
+  await page.locator('#move-input-field').fill('Rh2');
+  await expect(page.locator('#btn-claim-draw-by-intended')).toBeVisible();
+  await page.locator('#btn-claim-draw-by-intended').click();
+  await expect.poll(async () => page.evaluate(() =>
+    (window as unknown as { wizardChess?: Api }).wizardChess?.getState().gameOver
+  )).toBe(true);
+  const intendedClaimResult = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess!;
+    return {
+      fen: api.getGameFen(),
+      state: api.getState(),
+      resultText: document.getElementById('turn-text')?.textContent || ''
+    };
+  });
+  expect(intendedClaimResult.fen).toBe(intendedFifty.originalFen);
+  expect(intendedClaimResult.state.moveHistoryCount).toBe(0);
+  expect(intendedClaimResult.resultText).toMatch(/fifty|50 ходов/i);
 
 });
