@@ -442,10 +442,18 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     for (let i = 0; i < 8; i++) {
       const accepted = api.stepScriptForward();
       steps.push(accepted);
-      // One deterministic simulation advance per ply. stepBy performs its
-      // sub-steps internally and renders once, avoiding hundreds of costly
-      // WebGL frames when a move does not settle as expected.
-      api.stepBy(1.6, 40);
+      // Match the bounded, low-cost animation pump used by the Chess960
+      // browser checks. Large stepBy batches are expensive in headless WebGL
+      // and can monopolize page.evaluate until Playwright times out.
+      let pumps = 0;
+      for (; pumps < 80; pumps++) {
+        api.stepBy(0.05, 4);
+        const state = api.getState();
+        if (pumps >= 19 && !state.isAnimatingMove && !state.preMoveHighlightActive) {
+          pumps += 1;
+          break;
+        }
+      }
       const state = api.getState();
       plyStates.push({
         accepted,
@@ -488,7 +496,16 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     const steps: boolean[] = [];
     for (let i = 0; i < 16; i++) {
       steps.push(api.stepScriptForward());
-      api.stepBy(1.6, 40);
+      let settled = false;
+      for (let pumps = 0; pumps < 80; pumps++) {
+        api.stepBy(0.05, 4);
+        const state = api.getState();
+        if (pumps >= 19 && !state.isAnimatingMove && !state.preMoveHighlightActive) {
+          settled = true;
+          break;
+        }
+      }
+      if (!settled) break;
     }
     return {
       loaded,
