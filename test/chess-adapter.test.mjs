@@ -140,7 +140,7 @@ test('Chess960: engine move mapping keeps a castle distinct from a king step to 
 
 test('FIDE: a player may claim the 50-move draw by declaring a quiet intended move from halfmove 99', async () => {
   const { fenToState } = await import('../src/chess/rules.js');
-  const state = fenToState('4k3/8/8/8/8/8/8/4K2R w - - 99 50');
+  const state = fenToState('4k3/8/8/8/8/8/P7/4K2R w - - 99 50');
   const claims = drawClaimableIntendedMoves(state, {});
   const rookMove = claims.find(({ move }) =>
     move.from.r === 7 && move.from.c === 7 && move.to.r === 6 && move.to.c === 7
