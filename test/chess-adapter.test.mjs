@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCoreState, castlingRights, halfmoveClock, drawReason, toCoreBoard, coreMovesToEngineMoves } from '../src/chess/engineAdapter.js';
+import { buildCoreState, castlingRights, halfmoveClock, drawReason, drawStatus, toCoreBoard, coreMovesToEngineMoves } from '../src/chess/engineAdapter.js';
 import { positionKey, fenToState, legalMoves } from '../src/chess/rules.js';
 
 const empty = () => Array.from({ length: 8 }, () => Array(8).fill(null));
@@ -41,17 +41,35 @@ test('buildCoreState maps pieces, en passant target and move counters', () => {
   assert.deepEqual(toCoreBoard(b)[7][4], { type: 'k', color: 'w' });
 });
 
-test('drawReason: insufficient material, fifty-move rule, threefold repetition', () => {
+test('drawStatus: FIDE claimable and automatic draw thresholds are distinct', () => {
   const kk = empty(); put(kk, 7, 4, 'king', 'w'); put(kk, 0, 4, 'king', 'b');
-  const st = buildCoreState({ boardState: kk, turn: 'w', enPassantTarget: null, moveHistory: [] });
-  assert.equal(drawReason(st, {}), 'insufficientMaterial');
+  const dead = buildCoreState({ boardState: kk, turn: 'w', enPassantTarget: null, moveHistory: [] });
+  assert.deepEqual(drawStatus(dead, {}), {
+    automaticReason: 'insufficientMaterial',
+    claimableReason: null
+  });
 
   const b = empty(); put(b, 7, 4, 'king', 'w'); put(b, 0, 4, 'king', 'b'); put(b, 6, 0, 'pawn', 'w');
-  const s = buildCoreState({ boardState: b, turn: 'w', enPassantTarget: null, moveHistory: [] });
-  assert.equal(drawReason(s, {}), null);
-  assert.equal(drawReason({ ...s, halfmove: 100 }, {}), 'fiftyMoveRule');
-  assert.equal(drawReason(s, { [positionKey(s)]: 2 }), null);
-  assert.equal(drawReason(s, { [positionKey(s)]: 3 }), 'threefoldRepetition');
+  const state = buildCoreState({ boardState: b, turn: 'w', enPassantTarget: null, moveHistory: [] });
+  const key = positionKey(state);
+
+  assert.deepEqual(drawStatus({ ...state, halfmove: 99 }, {}), { automaticReason: null, claimableReason: null });
+  assert.deepEqual(drawStatus({ ...state, halfmove: 100 }, {}), { automaticReason: null, claimableReason: 'fiftyMoveRule' });
+  assert.deepEqual(drawStatus({ ...state, halfmove: 149 }, {}), { automaticReason: null, claimableReason: 'fiftyMoveRule' });
+  assert.deepEqual(drawStatus({ ...state, halfmove: 150 }, {}), { automaticReason: 'seventyFiveMoveRule', claimableReason: null });
+
+  assert.deepEqual(drawStatus(state, { [key]: 2 }), { automaticReason: null, claimableReason: null });
+  assert.deepEqual(drawStatus(state, { [key]: 3 }), { automaticReason: null, claimableReason: 'threefoldRepetition' });
+  assert.deepEqual(drawStatus(state, { [key]: 4 }), { automaticReason: null, claimableReason: 'threefoldRepetition' });
+  assert.deepEqual(drawStatus(state, { [key]: 5 }), { automaticReason: 'fivefoldRepetition', claimableReason: null });
+});
+
+test('drawReason remains a compatibility helper for automatic and claimable draw reasons', () => {
+  const b = empty(); put(b, 7, 4, 'king', 'w'); put(b, 0, 4, 'king', 'b'); put(b, 6, 0, 'pawn', 'w');
+  const state = buildCoreState({ boardState: b, turn: 'w', enPassantTarget: null, moveHistory: [] });
+  assert.equal(drawReason({ ...state, halfmove: 100 }, {}), 'fiftyMoveRule');
+  assert.equal(drawReason(state, { [positionKey(state)]: 3 }), 'threefoldRepetition');
+  assert.equal(drawReason({ ...state, halfmove: 150 }, {}), 'seventyFiveMoveRule');
 });
 
 
