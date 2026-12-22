@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCoreState, castlingRights, halfmoveClock, drawReason, toCoreBoard } from '../src/chess/engineAdapter.js';
-import { positionKey } from '../src/chess/rules.js';
+import { buildCoreState, castlingRights, halfmoveClock, drawReason, toCoreBoard, coreMovesToEngineMoves } from '../src/chess/engineAdapter.js';
+import { positionKey, fenToState, legalMoves } from '../src/chess/rules.js';
 
 const empty = () => Array.from({ length: 8 }, () => Array(8).fill(null));
 const put = (b, r, c, type, color, hasMoved = false) => { b[r][c] = { type, color, hasMoved }; };
@@ -101,4 +101,20 @@ test('FEN adapter marks kings and rooks away from their home squares as moved', 
   const position = fenStateToEnginePosition(state);
   assert.equal(position.board[6][4].hasMoved, true, 'A king away from its home rank cannot regain castling rights by returning');
   assert.equal(position.board[7][7].hasMoved, true, 'A rook without a castling right cannot regain it by moving back');
+});
+
+
+test('Chess960: engine move mapping keeps a castle distinct from a king step to the same square', () => {
+  const state = fenToState('4k3/8/8/8/8/8/8/5K1R w H - 0 1');
+  const sameDestination = legalMoves(state).filter((move) =>
+    move.from.r === 7 && move.from.c === 5 && move.to.r === 7 && move.to.c === 6
+  );
+  assert.equal(sameDestination.length, 2, 'the core exposes both the ordinary king step and castling');
+  assert.deepEqual(sameDestination.map((move) => move.castle), [null, 'k']);
+
+  const mapped = coreMovesToEngineMoves(sameDestination);
+  assert.equal(mapped.length, 2, 'the engine must not collapse distinct legal moves with the same coordinates');
+  assert.deepEqual(mapped.map((move) => move.castle), [false, true]);
+  assert.equal(mapped[1].rookFromC, 7);
+  assert.equal(mapped[1].rookToC, 5);
 });
