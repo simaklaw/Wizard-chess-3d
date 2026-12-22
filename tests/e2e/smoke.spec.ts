@@ -45,6 +45,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       };
       currentTurn: string;
       isAnimatingMove: boolean;
+      gameOver: boolean;
     };
     getBoardStateSummary: () => Array<Array<{ type: string; color: string; r: number; c: number } | null>>;
     getDrawClaimReason: () => 'fiftyMoveRule' | 'threefoldRepetition' | null;
