@@ -354,22 +354,13 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       { name: 'crossing-king-and-rook', fen: '4k3/8/8/8/8/8/8/5KR1 w G - 0 1' }
     ];
     const settleMove = () => {
-      let pumps = 0;
-      // Advance a bounded amount of simulation time. The pre-move highlight
-      // is separate from isAnimatingMove, so require both phases to finish.
-      // A broken animation returns settled:false instead of trapping Playwright.
-      for (; pumps < 80; pumps++) {
-        api.stepBy(0.05, 4);
-        const state = api.getState();
-        if (pumps >= 19 && !state.isAnimatingMove && !state.preMoveHighlightActive) {
-          pumps += 1;
-          break;
-        }
-      }
+      // Use one bounded simulation batch and one WebGL render per castle.
+      // Repeated tiny batches re-render the full scene and starve the browser.
+      api.stepBy(1.6, 40);
       const state = api.getState();
       return {
         settled: !state.isAnimatingMove && !state.preMoveHighlightActive,
-        pumps
+        pumps: 1
       };
     };
     return cases.map(({ name, fen }) => {
