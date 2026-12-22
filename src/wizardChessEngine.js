@@ -2788,10 +2788,13 @@ export function initWizardChess() {
       return drawStatus(buildCoreState(), repetitionCounts);
     }
 
-    function getClaimableDrawReason() {
+    function getClaimableDrawReason(hasLegalMoves = null) {
       if (gameOver || isAnimatingMove || previewingPly !== null) return null;
       if (gameMode === 'single' && currentTurn !== playerColor) return null;
-      if (getAllLegalMoves(currentTurn).length === 0) return null;
+      const hasMoves = hasLegalMoves === null
+        ? getAllLegalMoves(currentTurn).length > 0
+        : hasLegalMoves;
+      if (!hasMoves) return null;
       return getDrawStatus().claimableReason;
     }
 
@@ -6215,7 +6218,7 @@ export function initWizardChess() {
 
       const drawState = getDrawStatus();
       const drawMessage = legalMoves.length > 0 ? getDrawMessage(drawState.automaticReason) : null;
-      const claimableReason = legalMoves.length > 0 ? getClaimableDrawReason() : null;
+      const claimableReason = getClaimableDrawReason(legalMoves.length > 0);
       emitEngineEvent('drawClaimChanged', { claimableReason });
       if (legalMoves.length === 0) {
         gameOver = true;
