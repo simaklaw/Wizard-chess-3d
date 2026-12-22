@@ -429,4 +429,58 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   await page.locator('#btn-claim-draw').click();
   await expect.poll(async () => page.evaluate(() => (window as unknown as { wizardChess?: Api }).wizardChess?.getState().gameOver)).toBe(true);
 
+  // Fivefold repetition is automatic and must end the game without a claim.
+  const fivefold = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess!;
+    const pgn = [
+      '[Event "Fivefold automatic draw test"]',
+      '',
+      '1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 5. Nf3 Nf6 6. Ng1 Ng8 7. Nf3 Nf6 8. Ng1 Ng8 *'
+    ].join('\\n');
+    const loaded = api.loadNotation(pgn, { orientCamera: false });
+    const steps: boolean[] = [];
+    for (let i = 0; i < 16; i++) {
+      steps.push(api.stepScriptForward());
+      api.stepBy(1.6, 40);
+    }
+    return {
+      loaded,
+      allStepsAccepted: steps.every(Boolean),
+      gameOver: api.getState().gameOver,
+      claimReason: api.getDrawClaimReason(),
+      resultText: document.getElementById('turn-text')?.textContent || ''
+    };
+  });
+  expect(fivefold.loaded).toMatchObject({ ok: true, count: 16 });
+  expect(fivefold.allStepsAccepted).toBe(true);
+  expect(fivefold.gameOver).toBe(true);
+  expect(fivefold.claimReason).toBeNull();
+  expect(fivefold.resultText).toMatch(/fivefold|пятикратное/i);
+
+  // The 75-move threshold is 150 halfmoves; one quiet move from 149 ends automatically.
+  const seventyFive = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess!;
+    const pgn = [
+      '[SetUp "1"]',
+      '[FEN "4k3/8/8/8/8/8/8/4K2R w - - 149 76"]',
+      '',
+      '*'
+    ].join('\\n');
+    const loaded = api.loadNotation(pgn, { orientCamera: false });
+    const accepted = api.executeChessMove(7, 7, 6, 7);
+    api.stepBy(1.6, 40);
+    return {
+      loaded,
+      accepted,
+      gameOver: api.getState().gameOver,
+      claimReason: api.getDrawClaimReason(),
+      resultText: document.getElementById('turn-text')?.textContent || ''
+    };
+  });
+  expect(seventyFive.loaded).toMatchObject({ ok: true, count: 0 });
+  expect(seventyFive.accepted).toBe(true);
+  expect(seventyFive.gameOver).toBe(true);
+  expect(seventyFive.claimReason).toBeNull();
+  expect(seventyFive.resultText).toMatch(/seventy-five|75 ходов/i);
+
 });
