@@ -387,7 +387,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     expect(result.loaded, result.name).toMatchObject({ ok: true, count: 1 });
     expect(result.accepted, result.name).toBe(true);
     expect(result.kingOnG1, result.name).toMatchObject({ type: 'king', color: 'w' });
-    expect(result.rookOnF1, result.name).toMatchObject({ type: 'rook', color: 'w' });
+    expect(result.rookOnF1, `${result.name}: ${JSON.stringify(result)}`).toMatchObject({ type: 'rook', color: 'w' });
     expect(result.h1, result.name).toBeNull();
   }
 
