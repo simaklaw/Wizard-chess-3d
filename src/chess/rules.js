@@ -691,16 +691,33 @@ export function positionKey(state) {
  */
 export function gameStatus(state, repetitionCounts = null) {
   const moves = legalMoves(state);
+  // Checkmate and stalemate are resolved before draw thresholds. In particular,
+  // mate on the 150th quiet halfmove takes precedence over the 75-move rule.
   if (moves.length === 0) {
     return isKingInCheck(state, state.turn)
       ? { result: 'checkmate', winner: state.turn === 'w' ? 'b' : 'w' }
       : { result: 'stalemate' };
   }
-  if (insufficientMaterial(state)) return { result: 'draw', reason: 'insufficient-material' };
-  if (state.halfmove >= 100) return { result: 'draw', reason: 'fifty-move' };
-  if (repetitionCounts) {
-    const key = positionKey(state);
-    if ((repetitionCounts[key] || 0) >= 3) return { result: 'draw', reason: 'threefold' };
+
+  if (insufficientMaterial(state)) {
+    return { result: 'draw', reason: 'insufficient-material' };
   }
-  return { result: 'ongoing', legalMoves: moves };
+
+  const repetitions = repetitionCounts
+    ? (repetitionCounts[positionKey(state)] || 0)
+    : 0;
+  if (repetitions >= 5) {
+    return { result: 'draw', reason: 'fivefold' };
+  }
+  if (state.halfmove >= 150) {
+    return { result: 'draw', reason: 'seventy-five-move' };
+  }
+
+  if (repetitions >= 3) {
+    return { result: 'ongoing', legalMoves: moves, claimableReason: 'threefold' };
+  }
+  if (state.halfmove >= 100) {
+    return { result: 'ongoing', legalMoves: moves, claimableReason: 'fifty-move' };
+  }
+  return { result: 'ongoing', legalMoves: moves, claimableReason: null };
 }
