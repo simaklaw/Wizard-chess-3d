@@ -440,18 +440,26 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     ].join('\n');
     const loaded = api.loadNotation(pgn, { orientCamera: false });
     const steps: boolean[] = [];
+    const plyStates: Array<{ accepted: boolean; turn: string; animating: boolean; gameOver: boolean }> = [];
     for (let i = 0; i < 8; i++) {
-      steps.push(api.stepScriptForward());
-      // Pump a bounded number of simulation slices. A wall-clock timeout
-      // cannot protect a synchronous loop if stepBy stops advancing time.
-      for (let pump = 0; pump < 240; pump++) {
-        api.stepBy(0.05, 4);
-        if (!api.getState().isAnimatingMove && pump >= 20) break;
-      }
+      const accepted = api.stepScriptForward();
+      steps.push(accepted);
+      // One deterministic simulation advance per ply. stepBy performs its
+      // sub-steps internally and renders once, avoiding hundreds of costly
+      // WebGL frames when a move does not settle as expected.
+      api.stepBy(1.6, 40);
+      const state = api.getState();
+      plyStates.push({
+        accepted,
+        turn: state.currentTurn,
+        animating: state.isAnimatingMove,
+        gameOver: state.gameOver
+      });
     }
     return {
       loaded,
       steps,
+      plyStates,
       reason: api.getDrawClaimReason(),
       gameOverBeforeClaim: api.getState().gameOver,
       menuTogglePresent: Boolean(document.getElementById('btn-menu-toggle')),
