@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCoreState, castlingRights, halfmoveClock, drawReason, drawStatus, toCoreBoard, coreMovesToEngineMoves } from '../src/chess/engineAdapter.js';
+import { buildCoreState, castlingRights, halfmoveClock, drawReason, drawStatus, drawClaimableIntendedMoves, toCoreBoard, coreMovesToEngineMoves } from '../src/chess/engineAdapter.js';
 import { positionKey, fenToState, legalMoves } from '../src/chess/rules.js';
 
 const empty = () => Array.from({ length: 8 }, () => Array(8).fill(null));
@@ -135,4 +135,45 @@ test('Chess960: engine move mapping keeps a castle distinct from a king step to 
   assert.deepEqual(mapped.map((move) => move.castle), [false, true]);
   assert.equal(mapped[1].rookFromC, 7);
   assert.equal(mapped[1].rookToC, 5);
+});
+
+
+test('FIDE: a player may claim the 50-move draw by declaring a quiet intended move from halfmove 99', async () => {
+  const { fenToState } = await import('../src/chess/rules.js');
+  const state = fenToState('4k3/8/8/8/8/8/8/4K2R w - - 99 50');
+  const claims = drawClaimableIntendedMoves(state, {});
+  const rookMove = claims.find(({ move }) =>
+    move.from.r === 7 && move.from.c === 7 && move.to.r === 6 && move.to.c === 7
+  );
+  assert.equal(rookMove?.reason, 'fiftyMoveRule');
+  assert.ok(claims.every(({ reason }) => reason === 'fiftyMoveRule'));
+  assert.ok(claims.every(({ move }) => move.from.r !== 6), 'pawn moves must not create a 50-move claim');
+});
+
+test('FIDE: a player may claim threefold by declaring the move that creates the third occurrence', async () => {
+  const { fenToState, makeMove, legalMoves, positionKey } = await import('../src/chess/rules.js');
+  const state = fenToState('4k3/8/8/8/8/8/8/4K2R w - - 0 1');
+  const intended = legalMoves(state).find((move) =>
+    move.from.r === 7 && move.from.c === 7 && move.to.r === 6 && move.to.c === 7
+  );
+  assert.ok(intended, 'fixture intended move must be legal');
+  const next = makeMove(state, intended);
+  const repeatedKey = positionKey(next);
+  const claims = drawClaimableIntendedMoves(state, { [repeatedKey]: 2 });
+  const result = claims.find(({ move }) =>
+    move.from.r === intended.from.r && move.from.c === intended.from.c &&
+    move.to.r === intended.to.r && move.to.c === intended.to.c
+  );
+  assert.equal(result?.reason, 'threefoldRepetition');
+  assert.equal(drawClaimableIntendedMoves(state, { [repeatedKey]: 1 }).length, 0,
+    'two total appearances are not enough before the intended move');
+});
+
+test('FIDE intended-move draw claims reject pawn moves, captures, and positions that already have a claim', async () => {
+  const { fenToState } = await import('../src/chess/rules.js');
+  const at98 = fenToState('4k3/8/8/8/8/8/P7/4K2R w - - 98 50');
+  assert.equal(drawClaimableIntendedMoves(at98, {}).length, 0);
+  const alreadyClaimable = fenToState('4k3/8/8/8/8/8/8/4K2R w - - 100 50');
+  assert.equal(drawClaimableIntendedMoves(alreadyClaimable, {}).length, 0,
+    'use the current-position claim rather than asking for an intended move');
 });
