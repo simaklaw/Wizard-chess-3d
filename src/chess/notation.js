@@ -310,7 +310,10 @@ export function parseNotationToMoves(notationText, options = {}) {
       toC: matched.to.c,
       pieceType: CORE_TO_ENGINE_TYPE[movingPiece.type] || movingPiece.type,
       capture: Boolean(matched.capture || matched.isEnPassant),
-      promotion: matched.promotion ? PROMO_TO_ENGINE[matched.promotion] : 'queen'
+      promotion: matched.promotion ? PROMO_TO_ENGINE[matched.promotion] : 'queen',
+      castle: matched.castle || null,
+      castleRookFrom: matched.castle ? matched.castleRookFrom : null,
+      castleRookTo: matched.castle ? matched.castleRookTo : null
     });
 
     state = nextState;
