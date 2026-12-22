@@ -2788,6 +2788,13 @@ export function initWizardChess() {
       return drawStatus(buildCoreState(), repetitionCounts);
     }
 
+    function getClaimableDrawReason() {
+      if (gameOver || isAnimatingMove || previewingPly !== null) return null;
+      if (gameMode === 'single' && currentTurn !== playerColor) return null;
+      if (getAllLegalMoves(currentTurn).length === 0) return null;
+      return getDrawStatus().claimableReason;
+    }
+
     function getDrawMessage(reason = getDrawStatus().automaticReason) {
       const t = getTranslations();
       if (reason === 'insufficientMaterial') return t.drawInsufficientMaterial;
@@ -2799,10 +2806,7 @@ export function initWizardChess() {
     }
 
     function claimDraw() {
-      if (gameOver || isAnimatingMove || previewingPly !== null) return false;
-      if (gameMode === 'single' && currentTurn !== playerColor) return false;
-      if (getAllLegalMoves(currentTurn).length === 0) return false;
-      const reason = getDrawStatus().claimableReason;
+      const reason = getClaimableDrawReason();
       if (!reason) return false;
 
       gameOver = true;
@@ -6211,10 +6215,7 @@ export function initWizardChess() {
 
       const drawState = getDrawStatus();
       const drawMessage = legalMoves.length > 0 ? getDrawMessage(drawState.automaticReason) : null;
-      const claimableReason = legalMoves.length > 0 && !gameOver &&
-        !(gameMode === 'single' && currentTurn !== playerColor)
-        ? drawState.claimableReason
-        : null;
+      const claimableReason = legalMoves.length > 0 ? getClaimableDrawReason() : null;
       emitEngineEvent('drawClaimChanged', { claimableReason });
       if (legalMoves.length === 0) {
         gameOver = true;
@@ -6870,7 +6871,7 @@ export function initWizardChess() {
         moveHistoryNotation: [...moveHistoryNotation]
       }),
       claimDraw,
-      getDrawClaimReason: () => getDrawStatus().claimableReason,
+      getDrawClaimReason: getClaimableDrawReason,
       undoMove: undoChessMove,
       undoChessMove,
       getMoveHistoryNotation: () => [...moveHistoryNotation],
