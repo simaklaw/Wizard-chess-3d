@@ -38,6 +38,7 @@ export default function App() {
   const [lang, setLang] = useState<Language>(getLanguage());
   const [historyList, setHistoryList] = useState<MoveRow[]>([]);
   const [previewPly, setPreviewPly] = useState<number | null>(null);
+  const [drawClaimReason, setDrawClaimReason] = useState<'fiftyMoveRule' | 'threefoldRepetition' | null>(null);
   const [isTourActive, setIsTourActive] = useState(false);
   // Non-null when the 3D engine cannot run: replaces the (otherwise endless) loader.
   const [engineError, setEngineError] = useState<null | 'init' | 'contextLost'>(null);
@@ -181,6 +182,12 @@ export default function App() {
   }, []);
 
   useEffect(() => onEngineEvent('engineError', (payload) => setEngineError(payload.kind)), []);
+
+  useEffect(() => {
+    return onEngineEvent('drawClaimChanged', (payload) => {
+      setDrawClaimReason(payload.claimableReason);
+    });
+  }, []);
 
   useEffect(() => {
     return onEngineEvent('boardStoneChanged', (payload) => {
@@ -946,6 +953,19 @@ export default function App() {
                 >
                   {t.btnAiMove}
                 </button>
+
+                {drawClaimReason && (
+                  <button
+                    type="button"
+                    className="hud-btn"
+                    id="btn-claim-draw"
+                    onClick={() => {
+                      if (wizardChessRef.current?.claimDraw?.()) setDrawerOpen(false);
+                    }}
+                  >
+                    {t.btnClaimDraw}
+                  </button>
+                )}
 
                 <button
                   className="hud-btn"
