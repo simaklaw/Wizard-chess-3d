@@ -34,6 +34,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     };
     loadNotation: (pgn: string, opts?: { orientCamera?: boolean }) => { ok: boolean; count: number };
     stepScriptForward: () => boolean;
+    playMoveText: (text: string) => { ok: boolean; reason?: string };
     setupCustomScenario: (pieces: Array<{ type: string; color: string; r: number; c: number }>, turn?: string) => void;
     triggerCheckmateSequence: (defeatedColor: string, winnerColor: string) => boolean;
     getState: () => {
@@ -265,6 +266,41 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(replay.second.angle).toBeGreaterThan(80);
   expect(replay.second.attackerSquare).toBeNull();
   expect(replay.second.kingSquare).toMatchObject({ type: 'rook', color: 'b' });
+
+  // Live coordinate input in Chess960 uses king-to-rook-origin UCI encoding.
+  const chess960UciCastle = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess;
+    if (!api || typeof api.loadNotation !== 'function' ||
+        typeof api.playMoveText !== 'function' ||
+        typeof api.getBoardStateSummary !== 'function') {
+      throw new Error('Chess960 UCI input test API is unavailable');
+    }
+    const fen = '4k3/8/8/8/8/8/8/5K1R w H - 0 1';
+    const pgn = [
+      '[Variant "Chess960"]',
+      '[SetUp "1"]',
+      '[FEN "' + fen + '"]',
+      '',
+      '1. f1h1 *'
+    ].join('\n');
+    const loaded = api.loadNotation(pgn, { orientCamera: false });
+    const played = api.playMoveText('f1h1');
+    api.stepBy(1.6, 40);
+    const board = api.getBoardStateSummary();
+    return {
+      loaded,
+      played,
+      kingOnG1: board[7][6],
+      rookOnF1: board[7][5],
+      h1: board[7][7]
+    };
+  });
+
+  expect(chess960UciCastle.loaded).toMatchObject({ ok: true, count: 1 });
+  expect(chess960UciCastle.played).toMatchObject({ ok: true });
+  expect(chess960UciCastle.kingOnG1).toMatchObject({ type: 'king', color: 'w' });
+  expect(chess960UciCastle.rookOnF1).toMatchObject({ type: 'rook', color: 'w' });
+  expect(chess960UciCastle.h1).toBeNull();
 
   // Chess960 PGN playback must retain castling intent when O-O shares the
   // king's destination with a legal one-square king move (f1-g1).

@@ -44,6 +44,35 @@ test('parses UCI moves and castling', () => {
   assert.equal(castle.pieceType, 'king');
 });
 
+test('Chess960 UCI castling targets the rook origin, not the king destination', () => {
+  const fen = '4k3/8/8/8/8/8/8/5K1R w H - 0 1';
+  const pgnFor = (move) => [
+    '[Variant "Chess960"]',
+    '[SetUp "1"]',
+    '[FEN "' + fen + '"]',
+    '',
+    '1. ' + move + ' *'
+  ].join('\n');
+
+  const [castle] = parseNotationToMoves(pgnFor('f1h1'));
+  assert.equal(castle.castle, 'k');
+  assert.equal(castle.castleRookFrom, 7);
+  assert.equal(castle.castleRookTo, 5);
+
+  const [kingStep] = parseNotationToMoves(pgnFor('f1g1'));
+  assert.equal(kingStep.castle, null, 'the king-to-destination coordinate remains an ordinary king move');
+
+  const [interactiveCastle] = parseNotationToMoves('f1h1', { fen, variant: 'chess960' });
+  assert.equal(interactiveCastle.castle, 'k', 'coordinate input in a live Chess960 game uses the active variant');
+
+  const standardFen = '4k3/8/8/8/8/8/8/4K2R w K - 0 1';
+  assert.equal(
+    parseNotationToMoves('e1h1', { fen: standardFen }).length,
+    0,
+    'rook-origin castling coordinates are reserved for Chess960 UCI'
+  );
+});
+
 test('parses SAN castling (O-O) and disambiguation (Nbd7)', () => {
   const moves = parseNotationToMoves('1. d4 d5 2. Nf3 Nf6 3. Nc3 e6 4. Bf4 Bd6 5. e3 O-O 6. Bd3 Nbd7');
   assert.equal(moves.length, 12);
