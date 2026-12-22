@@ -7078,7 +7078,7 @@ export function initWizardChess() {
           const mv = preMoveHighlightTask.move;
           const fromScriptFlag = Boolean(preMoveHighlightTask.fromScript);
           preMoveHighlightTask = null;
-          executeChessMove(mv.fromR, mv.fromC, mv.toR, mv.toC, { fromScript: fromScriptFlag, promotion: mv.promotion });
+          executeChessMove(mv.fromR, mv.fromC, mv.toR, mv.toC, { fromScript: fromScriptFlag, promotion: mv.promotion, castle: Boolean(mv.castle) });
         }
       }
 
