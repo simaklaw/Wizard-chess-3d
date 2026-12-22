@@ -2520,7 +2520,7 @@ export function initWizardChess() {
       try {
         // Exactly one token: parseNotationToMoves would happily play a whole game.
         if (/\s/.test(raw)) return { ok: false, reason: 'illegal' };
-        parsed = parseNotationToMoves(raw, { fen: getGameFen() });
+        parsed = parseNotationToMoves(raw, { fen: getGameFen(), variant: currentVariant });
       } catch (e) {
         return { ok: false, reason: 'illegal' };
       }
