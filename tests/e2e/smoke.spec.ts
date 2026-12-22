@@ -340,4 +340,52 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(chess960Castle.rookOnF1).toMatchObject({ type: 'rook', color: 'w' });
   expect(chess960Castle.h1).toBeNull();
 
+  // Cover Chess960 castling trajectories that are not visible in standard chess:
+  // a stationary king, a stationary rook, and king/rook crossing each other.
+  const specialCastles = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess;
+    if (!api || typeof api.loadNotation !== 'function' ||
+        typeof api.stepScriptForward !== 'function' ||
+        typeof api.getBoardStateSummary !== 'function') {
+      throw new Error('Chess960 special-castling test API is unavailable');
+    }
+    const cases = [
+      { name: 'stationary-king', fen: '4k3/8/8/8/8/8/8/6KR w H - 0 1' },
+      { name: 'stationary-rook', fen: '4k3/8/8/8/8/8/8/4KR2 w F - 0 1' },
+      { name: 'crossing-king-and-rook', fen: '4k3/8/8/8/8/8/8/5KR1 w G - 0 1' }
+    ];
+    return cases.map(({ name, fen }) => {
+      const pgn = [
+        '[Variant "Chess960"]',
+        '[SetUp "1"]',
+        '[FEN "' + fen + '"]',
+        '',
+        '1. O-O *'
+      ].join('\n');
+      const loaded = api.loadNotation(pgn, { orientCamera: false });
+      const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
+      if (highlight) highlight.checked = true;
+      const accepted = api.stepScriptForward();
+      api.stepBy(1.6, 40);
+      const board = api.getBoardStateSummary();
+      return {
+        name,
+        loaded,
+        accepted,
+        kingOnG1: board[7][6],
+        rookOnF1: board[7][5],
+        h1: board[7][7],
+      };
+    });
+  });
+
+  expect(specialCastles).toHaveLength(3);
+  for (const result of specialCastles) {
+    expect(result.loaded, result.name).toMatchObject({ ok: true, count: 1 });
+    expect(result.accepted, result.name).toBe(true);
+    expect(result.kingOnG1, result.name).toMatchObject({ type: 'king', color: 'w' });
+    expect(result.rookOnF1, result.name).toMatchObject({ type: 'rook', color: 'w' });
+    expect(result.h1, result.name).toBeNull();
+  }
+
 });
