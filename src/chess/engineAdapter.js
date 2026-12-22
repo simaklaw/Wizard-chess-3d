@@ -115,11 +115,15 @@ export function drawClaimableIntendedMoves(coreState, repetitionCounts = {}) {
   for (const move of legalMoves(coreState)) {
     const nextState = makeMove(coreState, move);
     const key = positionKey(nextState);
-    const nextCounts = {
-      ...repetitionCounts,
-      [key]: (repetitionCounts[key] || 0) + 1
-    };
-    const nextStatus = drawStatus(nextState, nextCounts);
+    const nextRepetitions = (repetitionCounts[key] || 0) + 1;
+    // A move that would create a fifth occurrence is also a valid pre-move
+    // threefold claim. Automatic fivefold only applies after that move is made.
+    if (nextRepetitions >= 3) {
+      claims.push({ move, reason: 'threefoldRepetition' });
+      continue;
+    }
+
+    const nextStatus = drawStatus(nextState, { ...repetitionCounts, [key]: nextRepetitions });
     if (nextStatus.claimableReason) {
       claims.push({ move, reason: nextStatus.claimableReason });
     }
