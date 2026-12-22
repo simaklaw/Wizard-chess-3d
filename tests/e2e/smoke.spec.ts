@@ -542,7 +542,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       '[FEN "' + originalFen + '"]',
       '',
       '1. Rh2 *'
-    ].join('\\n');
+    ].join('\n');
     const loaded = api.loadNotation(pgn, { orientCamera: false });
     const candidates = api.getClaimableDrawIntendedMoves();
     return {
