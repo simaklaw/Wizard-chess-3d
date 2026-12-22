@@ -363,8 +363,10 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
         '1. O-O *'
       ].join('\n');
       const loaded = api.loadNotation(pgn, { orientCamera: false });
+      const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
+      if (highlight) highlight.checked = true;
       const accepted = api.stepScriptForward();
-      api.stepBy(1.2, 36);
+      api.stepBy(1.6, 40);
       const board = api.getBoardStateSummary();
       return {
         name,
