@@ -415,9 +415,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       loaded,
       steps,
       reason: api.getDrawClaimReason(),
-      gameOverBeforeClaim: api.getState().gameOver,
-      claimed: api.claimDraw(),
-      gameOverAfterClaim: api.getState().gameOver
+      gameOverBeforeClaim: api.getState().gameOver
     };
   });
 
@@ -425,9 +423,9 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(repetition.steps.every(Boolean)).toBe(true);
   expect(repetition.reason).toBe('threefoldRepetition');
   expect(repetition.gameOverBeforeClaim).toBe(false);
-  expect(repetition.claimed).toBe(true);
-  expect(repetition.gameOverAfterClaim).toBe(true);
   await page.locator('#btn-menu-toggle').click();
-  await expect(page.locator('#btn-claim-draw')).toBeHidden();
+  await expect(page.locator('#btn-claim-draw')).toBeVisible();
+  await page.locator('#btn-claim-draw').click();
+  await expect.poll(async () => page.evaluate(() => (window as unknown as { wizardChess?: Api }).wizardChess?.getState().gameOver)).toBe(true);
 
 });
