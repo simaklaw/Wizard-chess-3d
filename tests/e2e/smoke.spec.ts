@@ -405,7 +405,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       '[Event "Threefold claim test"]',
       '',
       '1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 *'
-    ].join('\\n');
+    ].join('\n');
     const loaded = api.loadNotation(pgn, { orientCamera: false });
     const steps: boolean[] = [];
     for (let i = 0; i < 8; i++) {
@@ -436,7 +436,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       '[Event "Fivefold automatic draw test"]',
       '',
       '1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 5. Nf3 Nf6 6. Ng1 Ng8 7. Nf3 Nf6 8. Ng1 Ng8 *'
-    ].join('\\n');
+    ].join('\n');
     const loaded = api.loadNotation(pgn, { orientCamera: false });
     const steps: boolean[] = [];
     for (let i = 0; i < 16; i++) {
@@ -465,7 +465,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       '[FEN "4k3/8/8/8/8/8/8/4K2R w - - 149 76"]',
       '',
       '*'
-    ].join('\\n');
+    ].join('\n');
     const loaded = api.loadNotation(pgn, { orientCamera: false });
     const accepted = api.executeChessMove(7, 7, 6, 7);
     api.stepBy(1.6, 40);
