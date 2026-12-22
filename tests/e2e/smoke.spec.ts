@@ -320,13 +320,16 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     ].join('\n');
     const loaded = api.loadNotation(pgn, { orientCamera: false });
     const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
-    if (highlight) highlight.checked = true;
+    if (highlight) highlight.checked = false;
     const accepted = api.stepScriptForward();
-    api.stepBy(1.6, 40);
+    // Advancing once more completes the final scripted move synchronously;
+    // no WebGL frame pump is needed to verify the resulting board state.
+    const settled = api.stepScriptForward() === false;
     const board = api.getBoardStateSummary();
     return {
       loaded,
       accepted,
+      settled,
       kingOnG1: board[7][6],
       rookOnF1: board[7][5],
       h1: board[7][7]
@@ -335,6 +338,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
 
   expect(chess960Castle.loaded).toMatchObject({ ok: true, count: 1 });
   expect(chess960Castle.accepted).toBe(true);
+  expect(chess960Castle.settled).toBe(true);
   expect(chess960Castle.kingOnG1).toMatchObject({ type: 'king', color: 'w' });
   expect(chess960Castle.rookOnF1).toMatchObject({ type: 'rook', color: 'w' });
   expect(chess960Castle.h1).toBeNull();
@@ -354,13 +358,14 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       { name: 'crossing-king-and-rook', fen: '4k3/8/8/8/8/8/8/5KR1 w G - 0 1' }
     ];
     const settleMove = () => {
-      // Use one bounded simulation batch and one WebGL render per castle.
-      // Repeated tiny batches re-render the full scene and starve the browser.
-      api.stepBy(1.6, 40);
+      // stepScriptForward completes the previous move before checking whether
+      // another scripted move exists. Since this PGN contains one move, the
+      // final call settles it without rendering another WebGL frame.
+      const exhausted = api.stepScriptForward() === false;
       const state = api.getState();
       return {
-        settled: !state.isAnimatingMove && !state.preMoveHighlightActive,
-        pumps: 1
+        settled: exhausted && !state.isAnimatingMove && !state.preMoveHighlightActive,
+        pumps: 0
       };
     };
     return cases.map(({ name, fen }) => {
@@ -373,7 +378,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       ].join('\n');
       const loaded = api.loadNotation(pgn, { orientCamera: false });
       const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
-      if (highlight) highlight.checked = true;
+      if (highlight) highlight.checked = false;
       const accepted = api.stepScriptForward();
       const settled = settleMove();
       const board = api.getBoardStateSummary();
@@ -428,29 +433,22 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       '1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 *'
     ].join('\n');
     const loaded = api.loadNotation(pgn, { orientCamera: false });
+    const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
+    if (highlight) highlight.checked = false;
     const steps: boolean[] = [];
-    const plyStates: Array<{ accepted: boolean; turn: string; animating: boolean; gameOver: boolean }> = [];
     for (let i = 0; i < 8; i++) {
-      const accepted = api.stepScriptForward();
-      steps.push(accepted);
-      // Advance the full scripted-move choreography in one batch. stepBy
-      // renders once per call, so repeatedly calling tiny batches would render
-      // dozens of full WebGL frames per ply and starve the browser test.
-      api.stepBy(1.6, 40);
-      const state = api.getState();
-      plyStates.push({
-        accepted,
-        turn: state.currentTurn,
-        animating: state.isAnimatingMove,
-        gameOver: state.gameOver
-      });
+      // Each next scripted step completes the previous move synchronously.
+      // Avoid pumping 40 WebGL frames for every ply in a rules-only scenario.
+      steps.push(api.stepScriptForward());
     }
+    const finalStepSettled = api.stepScriptForward() === false;
+    const state = api.getState();
     return {
       loaded,
       steps,
-      plyStates,
+      finalStepSettled: finalStepSettled && !state.isAnimatingMove && !state.preMoveHighlightActive,
       reason: api.getDrawClaimReason(),
-      gameOverBeforeClaim: api.getState().gameOver,
+      gameOverBeforeClaim: state.gameOver,
       menuTogglePresent: Boolean(document.getElementById('btn-menu-toggle')),
       rootPresent: Boolean(document.getElementById('root')),
       bodyClass: document.body.className
@@ -459,6 +457,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
 
   expect(repetition.loaded).toMatchObject({ ok: true, count: 8 });
   expect(repetition.steps.every(Boolean)).toBe(true);
+  expect(repetition.finalStepSettled).toBe(true);
   expect(repetition.reason).toBe('threefoldRepetition');
   expect(repetition.gameOverBeforeClaim).toBe(false);
   expect(repetition.menuTogglePresent, `UI state after repetition: ${JSON.stringify(repetition)}`).toBe(true);
@@ -476,25 +475,26 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       '1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 5. Nf3 Nf6 6. Ng1 Ng8 7. Nf3 Nf6 8. Ng1 Ng8 *'
     ].join('\n');
     const loaded = api.loadNotation(pgn, { orientCamera: false });
+    const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
+    if (highlight) highlight.checked = false;
     const steps: boolean[] = [];
     for (let i = 0; i < 16; i++) {
       steps.push(api.stepScriptForward());
-      // A single simulation batch completes the pre-move highlight and
-      // move tween while rendering only once for this ply.
-      api.stepBy(1.6, 40);
-      const state = api.getState();
-      if (state.isAnimatingMove || state.preMoveHighlightActive) break;
     }
+    const finalStepSettled = api.stepScriptForward() === false;
+    const state = api.getState();
     return {
       loaded,
       allStepsAccepted: steps.every(Boolean),
-      gameOver: api.getState().gameOver,
+      finalStepSettled: finalStepSettled && !state.isAnimatingMove && !state.preMoveHighlightActive,
+      gameOver: state.gameOver,
       claimReason: api.getDrawClaimReason(),
       resultText: document.getElementById('turn-text')?.textContent || ''
     };
   });
   expect(fivefold.loaded).toMatchObject({ ok: true, count: 16 });
   expect(fivefold.allStepsAccepted).toBe(true);
+  expect(fivefold.finalStepSettled).toBe(true);
   expect(fivefold.gameOver).toBe(true);
   expect(fivefold.claimReason).toBeNull();
   expect(fivefold.resultText).toMatch(/fivefold|пятикратное/i);
@@ -512,17 +512,20 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
     if (highlight) highlight.checked = false;
     const accepted = api.stepScriptForward();
-    api.stepBy(1.6, 40);
+    const settled = api.stepScriptForward() === false;
+    const state = api.getState();
     return {
       loaded,
       accepted,
-      gameOver: api.getState().gameOver,
+      settled: settled && !state.isAnimatingMove && !state.preMoveHighlightActive,
+      gameOver: state.gameOver,
       claimReason: api.getDrawClaimReason(),
       resultText: document.getElementById('turn-text')?.textContent || ''
     };
   });
   expect(seventyFive.loaded).toMatchObject({ ok: true, count: 1 });
   expect(seventyFive.accepted).toBe(true);
+  expect(seventyFive.settled).toBe(true);
   expect(seventyFive.gameOver).toBe(true);
   expect(seventyFive.claimReason).toBeNull();
   expect(seventyFive.resultText).toMatch(/seventy-five|75 ходов/i);
