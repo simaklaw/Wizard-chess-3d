@@ -46,14 +46,28 @@ test('parses UCI moves and castling', () => {
 
 test('Chess960 UCI castling targets the rook origin, not the king destination', () => {
   const fen = '4k3/8/8/8/8/8/8/5K1R w H - 0 1';
+  const pgnFor = (move) => [
+    '[Variant "Chess960"]',
+    '[SetUp "1"]',
+    '[FEN "' + fen + '"]',
+    '',
+    '1. ' + move + ' *'
+  ].join('\\n');
 
-  const [castle] = parseNotationToMoves('f1h1', { fen });
+  const [castle] = parseNotationToMoves(pgnFor('f1h1'));
   assert.equal(castle.castle, 'k');
   assert.equal(castle.castleRookFrom, 7);
   assert.equal(castle.castleRookTo, 5);
 
-  const [kingStep] = parseNotationToMoves('f1g1', { fen });
+  const [kingStep] = parseNotationToMoves(pgnFor('f1g1'));
   assert.equal(kingStep.castle, null, 'the king-to-destination coordinate remains an ordinary king move');
+
+  const standardFen = '4k3/8/8/8/8/8/8/4K2R w K - 0 1';
+  assert.equal(
+    parseNotationToMoves('e1h1', { fen: standardFen }).length,
+    0,
+    'rook-origin castling coordinates are reserved for Chess960 UCI'
+  );
 });
 
 test('parses SAN castling (O-O) and disambiguation (Nbd7)', () => {
