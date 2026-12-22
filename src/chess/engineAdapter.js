@@ -76,13 +76,39 @@ export function buildCoreState({ boardState, turn, enPassantTarget, moveHistory,
 }
 
 /**
- * @returns {'insufficientMaterial'|'fiftyMoveRule'|'threefoldRepetition'|null}
+ * FIDE draw status. Threefold repetition and 50 moves are claimable;
+ * fivefold repetition and 75 moves are automatic. The halfmove clock counts
+ * individual plies, so 150 plies represent 75 moves by each player.
+ */
+export function drawStatus(coreState, repetitionCounts) {
+  if (insufficientMaterial({ board: coreState.board })) {
+    return { automaticReason: 'insufficientMaterial', claimableReason: null };
+  }
+
+  const repetitions = repetitionCounts[positionKey(coreState)] || 0;
+  if (repetitions >= 5) {
+    return { automaticReason: 'fivefoldRepetition', claimableReason: null };
+  }
+  if (coreState.halfmove >= 150) {
+    return { automaticReason: 'seventyFiveMoveRule', claimableReason: null };
+  }
+
+  if (repetitions >= 3) {
+    return { automaticReason: null, claimableReason: 'threefoldRepetition' };
+  }
+  if (coreState.halfmove >= 100) {
+    return { automaticReason: null, claimableReason: 'fiftyMoveRule' };
+  }
+  return { automaticReason: null, claimableReason: null };
+}
+
+/**
+ * Compatibility helper: returns either draw reason, prioritizing automatic
+ * outcomes. New game-flow code should use drawStatus to preserve claimability.
  */
 export function drawReason(coreState, repetitionCounts) {
-  if (insufficientMaterial({ board: coreState.board })) return 'insufficientMaterial';
-  if (coreState.halfmove >= 100) return 'fiftyMoveRule';
-  if ((repetitionCounts[positionKey(coreState)] || 0) >= 3) return 'threefoldRepetition';
-  return null;
+  const status = drawStatus(coreState, repetitionCounts);
+  return status.automaticReason || status.claimableReason;
 }
 
 

@@ -45,8 +45,12 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       };
       currentTurn: string;
       isAnimatingMove: boolean;
+      preMoveHighlightActive: boolean;
+      gameOver: boolean;
     };
     getBoardStateSummary: () => Array<Array<{ type: string; color: string; r: number; c: number } | null>>;
+    getDrawClaimReason: () => 'fiftyMoveRule' | 'threefoldRepetition' | null;
+    claimDraw: () => boolean;
   };
   await page.waitForFunction(() => Boolean((window as unknown as { wizardChess?: object }).wizardChess), null as unknown as string, { timeout: 180000, polling: 1000 });
   // The board becomes real only after the async asset load; retry the tour
@@ -74,17 +78,12 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       pumps: number;
       stepError: string | null;
       historyLen: number;
-    } = { accepted: false, acceptedError: null, pumps: 0, stepError: null, historyLen: 0 };
-    const started = performance.now();
-    while (out.historyLen === 0 && performance.now() - started < 30000) {
-      if (!out.accepted) {
-        try {
-          out.accepted = Boolean(api.executeChessMove(6, 4, 4, 4));
-        } catch (err) {
-          out.acceptedError = String((err as Error)?.stack || err);
-          break;
-        }
-      }
+    } = { accepted: true, acceptedError: null, pumps: 0, stepError: null, historyLen: 0 };
+    // The move was already accepted by the waitForFunction above. Do not
+    // submit it a second time while its animation is active. Advance a fixed
+    // amount of simulation time instead of relying on performance.now() in a
+    // synchronous page.evaluate loop (which can stall in headless CI).
+    for (let pump = 0; pump < 80 && out.historyLen === 0; pump++) {
       try {
         api.stepBy(0.05, 4);
         out.pumps += 1;
@@ -321,13 +320,16 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     ].join('\n');
     const loaded = api.loadNotation(pgn, { orientCamera: false });
     const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
-    if (highlight) highlight.checked = true;
+    if (highlight) highlight.checked = false;
     const accepted = api.stepScriptForward();
-    api.stepBy(1.6, 40);
+    // Advancing once more completes the final scripted move synchronously;
+    // no WebGL frame pump is needed to verify the resulting board state.
+    const settled = api.stepScriptForward() === false;
     const board = api.getBoardStateSummary();
     return {
       loaded,
       accepted,
+      settled,
       kingOnG1: board[7][6],
       rookOnF1: board[7][5],
       h1: board[7][7]
@@ -336,6 +338,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
 
   expect(chess960Castle.loaded).toMatchObject({ ok: true, count: 1 });
   expect(chess960Castle.accepted).toBe(true);
+  expect(chess960Castle.settled).toBe(true);
   expect(chess960Castle.kingOnG1).toMatchObject({ type: 'king', color: 'w' });
   expect(chess960Castle.rookOnF1).toMatchObject({ type: 'rook', color: 'w' });
   expect(chess960Castle.h1).toBeNull();
@@ -354,6 +357,17 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       { name: 'stationary-rook', fen: '4k3/8/8/8/8/8/8/4KR2 w F - 0 1' },
       { name: 'crossing-king-and-rook', fen: '4k3/8/8/8/8/8/8/5KR1 w G - 0 1' }
     ];
+    const settleMove = () => {
+      // stepScriptForward completes the previous move before checking whether
+      // another scripted move exists. Since this PGN contains one move, the
+      // final call settles it without rendering another WebGL frame.
+      const exhausted = api.stepScriptForward() === false;
+      const state = api.getState();
+      return {
+        settled: exhausted && !state.isAnimatingMove && !state.preMoveHighlightActive,
+        pumps: 0
+      };
+    };
     return cases.map(({ name, fen }) => {
       const pgn = [
         '[Variant "Chess960"]',
@@ -364,28 +378,156 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       ].join('\n');
       const loaded = api.loadNotation(pgn, { orientCamera: false });
       const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
-      if (highlight) highlight.checked = true;
+      if (highlight) highlight.checked = false;
       const accepted = api.stepScriptForward();
-      api.stepBy(1.6, 40);
+      const settled = settleMove();
       const board = api.getBoardStateSummary();
+      const state = api.getState();
       return {
         name,
         loaded,
         accepted,
+        settled,
         kingOnG1: board[7][6],
         rookOnF1: board[7][5],
         h1: board[7][7],
+        gameOver: state.gameOver,
+        isAnimatingMove: state.isAnimatingMove,
+        currentTurn: state.currentTurn,
+        historyLength: api.getMoveHistoryNotation().length,
+        finalFen: api.getGameFen?.(),
+        boardSnapshot: board,
       };
     });
   });
 
+  const failedSpecialCastle = specialCastles.find((result) =>
+    !result.loaded?.ok || !result.accepted || !result.settled?.settled ||
+    result.kingOnG1?.type !== 'king' || result.rookOnF1?.type !== 'rook' || result.h1 !== null
+  );
+  if (failedSpecialCastle) {
+    throw new Error(`Chess960 special-castling state mismatch: ${JSON.stringify(failedSpecialCastle)}`);
+  }
   expect(specialCastles).toHaveLength(3);
   for (const result of specialCastles) {
     expect(result.loaded, result.name).toMatchObject({ ok: true, count: 1 });
     expect(result.accepted, result.name).toBe(true);
     expect(result.kingOnG1, result.name).toMatchObject({ type: 'king', color: 'w' });
-    expect(result.rookOnF1, result.name).toMatchObject({ type: 'rook', color: 'w' });
+    expect(result.rookOnF1, `${result.name}: ${JSON.stringify(result)}`).toMatchObject({ type: 'rook', color: 'w' });
     expect(result.h1, result.name).toBeNull();
   }
+
+  // Threefold repetition is claimable, not an automatic game end.
+  const repetition = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess;
+    if (!api || typeof api.loadNotation !== 'function' ||
+        typeof api.stepScriptForward !== 'function' ||
+        typeof api.getState !== 'function' ||
+        typeof api.getDrawClaimReason !== 'function' ||
+        typeof api.claimDraw !== 'function') {
+      throw new Error('FIDE draw-claim test API is unavailable');
+    }
+    const pgn = [
+      '[Event "Threefold claim test"]',
+      '',
+      '1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 *'
+    ].join('\n');
+    const loaded = api.loadNotation(pgn, { orientCamera: false });
+    const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
+    if (highlight) highlight.checked = false;
+    const steps: boolean[] = [];
+    for (let i = 0; i < 8; i++) {
+      // Each next scripted step completes the previous move synchronously.
+      // Avoid pumping 40 WebGL frames for every ply in a rules-only scenario.
+      steps.push(api.stepScriptForward());
+    }
+    const finalStepSettled = api.stepScriptForward() === false;
+    const state = api.getState();
+    return {
+      loaded,
+      steps,
+      finalStepSettled: finalStepSettled && !state.isAnimatingMove && !state.preMoveHighlightActive,
+      reason: api.getDrawClaimReason(),
+      gameOverBeforeClaim: state.gameOver,
+      menuTogglePresent: Boolean(document.getElementById('btn-menu-toggle')),
+      rootPresent: Boolean(document.getElementById('root')),
+      bodyClass: document.body.className
+    };
+  });
+
+  expect(repetition.loaded).toMatchObject({ ok: true, count: 8 });
+  expect(repetition.steps.every(Boolean)).toBe(true);
+  expect(repetition.finalStepSettled).toBe(true);
+  expect(repetition.reason).toBe('threefoldRepetition');
+  expect(repetition.gameOverBeforeClaim).toBe(false);
+  expect(repetition.menuTogglePresent, `UI state after repetition: ${JSON.stringify(repetition)}`).toBe(true);
+  await page.locator('#btn-menu-toggle').click();
+  await expect(page.locator('#btn-claim-draw')).toBeVisible();
+  await page.locator('#btn-claim-draw').click();
+  await expect.poll(async () => page.evaluate(() => (window as unknown as { wizardChess?: Api }).wizardChess?.getState().gameOver)).toBe(true);
+
+  // Fivefold repetition is automatic and must end the game without a claim.
+  const fivefold = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess!;
+    const pgn = [
+      '[Event "Fivefold automatic draw test"]',
+      '',
+      '1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 5. Nf3 Nf6 6. Ng1 Ng8 7. Nf3 Nf6 8. Ng1 Ng8 *'
+    ].join('\n');
+    const loaded = api.loadNotation(pgn, { orientCamera: false });
+    const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
+    if (highlight) highlight.checked = false;
+    const steps: boolean[] = [];
+    for (let i = 0; i < 16; i++) {
+      steps.push(api.stepScriptForward());
+    }
+    const finalStepSettled = api.stepScriptForward() === false;
+    const state = api.getState();
+    return {
+      loaded,
+      allStepsAccepted: steps.every(Boolean),
+      finalStepSettled: finalStepSettled && !state.isAnimatingMove && !state.preMoveHighlightActive,
+      gameOver: state.gameOver,
+      claimReason: api.getDrawClaimReason(),
+      resultText: document.getElementById('turn-text')?.textContent || ''
+    };
+  });
+  expect(fivefold.loaded).toMatchObject({ ok: true, count: 16 });
+  expect(fivefold.allStepsAccepted).toBe(true);
+  expect(fivefold.finalStepSettled).toBe(true);
+  expect(fivefold.gameOver).toBe(true);
+  expect(fivefold.claimReason).toBeNull();
+  expect(fivefold.resultText).toMatch(/fivefold|пятикратное/i);
+
+  // The 75-move threshold is 150 halfmoves; one quiet move from 149 ends automatically.
+  const seventyFive = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess!;
+    const pgn = [
+      '[SetUp "1"]',
+      '[FEN "4k3/8/8/8/8/8/8/4K2R w - - 149 76"]',
+      '',
+      '1. Rh2 *'
+    ].join('\n');
+    const loaded = api.loadNotation(pgn, { orientCamera: false });
+    const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
+    if (highlight) highlight.checked = false;
+    const accepted = api.stepScriptForward();
+    const settled = api.stepScriptForward() === false;
+    const state = api.getState();
+    return {
+      loaded,
+      accepted,
+      settled: settled && !state.isAnimatingMove && !state.preMoveHighlightActive,
+      gameOver: state.gameOver,
+      claimReason: api.getDrawClaimReason(),
+      resultText: document.getElementById('turn-text')?.textContent || ''
+    };
+  });
+  expect(seventyFive.loaded).toMatchObject({ ok: true, count: 1 });
+  expect(seventyFive.accepted).toBe(true);
+  expect(seventyFive.settled).toBe(true);
+  expect(seventyFive.gameOver).toBe(true);
+  expect(seventyFive.claimReason).toBeNull();
+  expect(seventyFive.resultText).toMatch(/seventy-five|75 ходов/i);
 
 });

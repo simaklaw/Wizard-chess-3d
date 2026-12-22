@@ -694,6 +694,24 @@ test('restored finished draws show their draw result instead of a blank turn sta
 });
 
 
+test('claimed FIDE draws persist and restore their visible result', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  const claimStart = engineJs.indexOf('function claimDraw()');
+  const claimEnd = engineJs.indexOf('function undoChessMove()', claimStart);
+  assert.ok(claimStart >= 0 && claimEnd > claimStart, 'engine must define a bounded draw-claim handler');
+  const claimHandler = engineJs.slice(claimStart, claimEnd);
+  assert.match(claimHandler, /gameOver\s*=\s*true/, 'claiming a draw must finish the game');
+  assert.match(claimHandler, /chessClock\.running\s*=\s*false/, 'claiming a draw must stop both clocks');
+  assert.match(claimHandler, /announceGameEnd\('draw',\s*reason,\s*null\)/, 'claiming a draw must announce its exact reason');
+  assert.match(claimHandler, /saveGameToStorage\(\)/, 'claiming a draw must persist the finished result');
+
+  const restoreStart = engineJs.indexOf('function applySavedGame(');
+  const restoreEnd = engineJs.indexOf('// Interactive Move History Position Preview', restoreStart);
+  const restoreHandler = engineJs.slice(restoreStart, restoreEnd);
+  assert.match(restoreHandler, /getDrawStatus\(\)\.automaticReason\s*\|\|\s*getDrawStatus\(\)\.claimableReason/,
+    'restoring a claimed draw must recover its message from the restored position');
+});
+
 test('history after-snapshot is captured after end-state detection and clock hand-off', () => {
   const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
   const finishMoveStart = engineJs.indexOf('function finishMove()');

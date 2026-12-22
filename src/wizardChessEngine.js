@@ -10,7 +10,7 @@ import { emitEngineEvent } from './engineBus.ts';
 import { parseNotationToMoves, startingFenFromPgn, variantForPgnImport } from './chess/notation.js';
 import { TIME_CONTROLS, DEFAULT_TIME_CONTROL, formatClockTime } from './chess/timeControls.js';
 import { generateChess960BackRow, chess960StartFen as buildChess960StartFen } from './chess/chess960.js';
-import { toCoreBoard as adapterToCoreBoard, buildCoreState as adapterBuildCoreState, halfmoveClock as adapterHalfmoveClock, drawReason, fenStateToEnginePosition, coreMovesToEngineMoves } from './chess/engineAdapter.js';
+import { toCoreBoard as adapterToCoreBoard, buildCoreState as adapterBuildCoreState, halfmoveClock as adapterHalfmoveClock, drawStatus, fenStateToEnginePosition, coreMovesToEngineMoves } from './chess/engineAdapter.js';
 import { createClock, resetClock, addIncrement, stepClock } from './chess/clock.js';
 import { buildPgn } from './chess/pgn.js';
 import { BOARD_STONE_LOOKS } from './boardStoneLooks.js';
@@ -2659,7 +2659,9 @@ export function initWizardChess() {
           // from the restored position and repetition counters instead.
           const turnText = document.getElementById('turn-text');
           const legalMoves = getAllLegalMoves(currentTurn);
-          const drawMessage = legalMoves.length > 0 ? getDrawMessage() : null;
+          const drawMessage = legalMoves.length > 0
+            ? getDrawMessage(getDrawStatus().automaticReason || getDrawStatus().claimableReason)
+            : null;
           if (turnText && drawMessage) {
             turnText.textContent = drawMessage;
           } else if (turnText && legalMoves.length === 0 && !isKingInCheck(currentTurn, boardState)) {
@@ -2765,8 +2767,8 @@ export function initWizardChess() {
     }
 
     // =========================================================================
-    // Draw Rules: Threefold Repetition, Fifty-Move Rule, Insufficient Material
-    // (backed by the pure rules core in src/chess/rules.js)
+    // FIDE Draw Rules: claimable threefold / 50-move, automatic fivefold / 75-move,
+    // plus dead positions detected by the pure rules core.
     // =========================================================================
     let repetitionCounts = {};
 
@@ -2782,13 +2784,44 @@ export function initWizardChess() {
       return adapterHalfmoveClock(moveHistory);
     }
 
-    function getDrawMessage() {
+    function getDrawStatus() {
+      return drawStatus(buildCoreState(), repetitionCounts);
+    }
+
+    function getClaimableDrawReason(hasLegalMoves = null) {
+      if (gameOver || isAnimatingMove || previewingPly !== null) return null;
+      if (gameMode === 'single' && currentTurn !== playerColor) return null;
+      const hasMoves = hasLegalMoves === null
+        ? getAllLegalMoves(currentTurn).length > 0
+        : hasLegalMoves;
+      if (!hasMoves) return null;
+      return getDrawStatus().claimableReason;
+    }
+
+    function getDrawMessage(reason = getDrawStatus().automaticReason) {
       const t = getTranslations();
-      const reason = drawReason(buildCoreState(), repetitionCounts);
       if (reason === 'insufficientMaterial') return t.drawInsufficientMaterial;
       if (reason === 'fiftyMoveRule') return t.drawFiftyMoveRule;
       if (reason === 'threefoldRepetition') return t.drawThreefoldRepetition;
+      if (reason === 'fivefoldRepetition') return t.drawFivefoldRepetition;
+      if (reason === 'seventyFiveMoveRule') return t.drawSeventyFiveMoveRule;
       return null;
+    }
+
+    function claimDraw() {
+      const reason = getClaimableDrawReason();
+      if (!reason) return false;
+
+      gameOver = true;
+      chessClock.running = false;
+      const message = getDrawMessage(reason);
+      const turnText = document.getElementById('turn-text');
+      if (turnText && message) turnText.textContent = message;
+      announceGameEnd('draw', reason, null);
+      updateClockDOM();
+      saveGameToStorage();
+      emitEngineEvent('drawClaimChanged', { claimableReason: null });
+      return true;
     }
 
     function undoChessMove() {
@@ -5525,9 +5558,17 @@ export function initWizardChess() {
       const piece = boardState[mv.fromR]?.[mv.fromC];
       if (!piece || piece.color !== currentTurn) return false;
       const destPiece = boardState[mv.toR]?.[mv.toC];
-      if (destPiece && destPiece.color === piece.color) return false;
+      // In Chess960, castling can leave the king on its current square or
+      // place it on the rook's square. Those are friendly-occupied squares
+      // by design; ordinary king moves must still reject friendly occupancy.
+      if (destPiece && destPiece.color === piece.color && destPiece !== piece && !mv.castle) {
+        return false;
+      }
+      const isCastle = Boolean(mv.castle);
       const legals = getLegalMovesForPiece(mv.fromR, mv.fromC);
-      return legals.some((m) => m.r === mv.toR && m.c === mv.toC);
+      return legals.some((m) =>
+        m.r === mv.toR && m.c === mv.toC && Boolean(m.castle) === isCastle
+      );
     }
 
     function stepScriptForward() {
@@ -6183,13 +6224,11 @@ export function initWizardChess() {
       const legalMoves = getAllLegalMoves(currentTurn);
       const inCheck = isKingInCheck(currentTurn, boardState);
 
-      const drawMessage = legalMoves.length > 0 ? getDrawMessage() : null;
-      if (drawMessage) {
-        gameOver = true;
-        chessClock.running = false;
-        announceGameEnd('draw', 'draw', null);
-        turnText.textContent = drawMessage;
-      } else if (legalMoves.length === 0) {
+      const drawState = getDrawStatus();
+      const drawMessage = legalMoves.length > 0 ? getDrawMessage(drawState.automaticReason) : null;
+      const claimableReason = getClaimableDrawReason(legalMoves.length > 0);
+      emitEngineEvent('drawClaimChanged', { claimableReason });
+      if (legalMoves.length === 0) {
         gameOver = true;
         if (inCheck) {
           const winnerColor = currentTurn === 'w' ? 'b' : 'w';
@@ -6203,6 +6242,11 @@ export function initWizardChess() {
           turnText.textContent = t.stalemateDraw;
           announceGameEnd('draw', 'stalemate', null);
         }
+      } else if (drawMessage) {
+        gameOver = true;
+        chessClock.running = false;
+        announceGameEnd('draw', drawState.automaticReason, null);
+        turnText.textContent = drawMessage;
       } else {
         const turnLabel = currentTurn === 'w' ? t.turnWhite : t.turnBlack;
         const aiColor = playerColor === 'w' ? 'b' : 'w';
@@ -6837,6 +6881,8 @@ export function initWizardChess() {
         activeCheckBeamsCount: activeCheckBeams.length,
         moveHistoryNotation: [...moveHistoryNotation]
       }),
+      claimDraw,
+      getDrawClaimReason: getClaimableDrawReason,
       undoMove: undoChessMove,
       undoChessMove,
       getMoveHistoryNotation: () => [...moveHistoryNotation],

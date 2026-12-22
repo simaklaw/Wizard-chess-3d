@@ -12,7 +12,9 @@ test('Statistics & Elo: engine announces finished games once, bus types the even
   assert.ok(engineJs.includes('function announceGameEnd('), 'engine must define announceGameEnd');
   assert.ok(engineJs.includes("emitEngineEvent('gameEnded'"), 'engine must emit the gameEnded event');
   assert.ok(engineJs.includes('let gameEndRecorded = false;'), 'engine must guard against double announcements');
-  assert.ok(engineJs.includes("announceGameEnd('draw', 'draw', null);"), 'draw endings must be announced');
+  assert.ok(engineJs.includes("announceGameEnd('draw', drawState.automaticReason, null);"), 'automatic draw endings must preserve their FIDE reason');
+  assert.ok(engineJs.includes("announceGameEnd('draw', reason, null);"), 'claimed draws must be announced with their claim reason');
+  assert.ok(engineJs.includes('function claimDraw()'), 'the engine must expose an explicit draw-claim flow');
   assert.ok(engineJs.includes("announceGameEnd('draw', 'stalemate', null);"), 'stalemate must be announced');
   assert.ok(engineJs.includes("winnerColor === playerColor ? 'win' : 'loss', 'checkmate'"), 'checkmate must map to win/loss for the player');
   assert.ok(engineJs.includes("'timeout', winnerColor"), 'flag fall must be announced');
@@ -21,7 +23,8 @@ test('Statistics & Elo: engine announces finished games once, bus types the even
   assert.ok(engineJs.includes('gameEndRecorded = gameOver;'), 'restoring a finished save must not double-count');
 
   assert.ok(engineBusTs.includes('gameEnded'), 'EngineEventMap must declare gameEnded');
-  assert.ok(engineBusTs.includes("'checkmate' | 'stalemate' | 'draw' | 'timeout'"), 'bus must type the finish reasons');
+  assert.ok(engineBusTs.includes("'checkmate' | 'stalemate' | 'draw' | 'timeout'"), 'bus must retain standard finish reasons');
+  assert.ok(engineBusTs.includes("'fivefoldRepetition'") && engineBusTs.includes("'seventyFiveMoveRule'"), 'bus must type automatic FIDE draw reasons');
 });
 
 test('Statistics & Elo: chessStats module implements persisting Elo (K=32) per AI level', () => {
