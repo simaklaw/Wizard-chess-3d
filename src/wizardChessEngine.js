@@ -5558,9 +5558,17 @@ export function initWizardChess() {
       const piece = boardState[mv.fromR]?.[mv.fromC];
       if (!piece || piece.color !== currentTurn) return false;
       const destPiece = boardState[mv.toR]?.[mv.toC];
-      if (destPiece && destPiece.color === piece.color) return false;
+      // In Chess960, castling can leave the king on its current square or
+      // place it on the rook's square. Those are friendly-occupied squares
+      // by design; ordinary king moves must still reject friendly occupancy.
+      if (destPiece && destPiece.color === piece.color && destPiece !== piece && !mv.castle) {
+        return false;
+      }
+      const isCastle = Boolean(mv.castle);
       const legals = getLegalMovesForPiece(mv.fromR, mv.fromC);
-      return legals.some((m) => m.r === mv.toR && m.c === mv.toC);
+      return legals.some((m) =>
+        m.r === mv.toR && m.c === mv.toC && Boolean(m.castle) === isCastle
+      );
     }
 
     function stepScriptForward() {
