@@ -346,7 +346,7 @@ test('Chess960 PGN preserves castling intent when the king can also step to the 
     '[FEN "' + fen + '"]',
     '',
     '1. O-O *'
-  ].join('\\n');
+  ].join('\n');
   const [move] = parseNotationToMoves(pgn);
   assert.equal(move.castle, 'k');
   assert.equal(move.castleRookFrom, 7);
