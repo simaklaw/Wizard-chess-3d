@@ -2767,8 +2767,8 @@ export function initWizardChess() {
     }
 
     // =========================================================================
-    // Draw Rules: Threefold Repetition, Fifty-Move Rule, Insufficient Material
-    // (backed by the pure rules core in src/chess/rules.js)
+    // FIDE Draw Rules: claimable threefold / 50-move, automatic fivefold / 75-move,
+    // plus dead positions detected by the pure rules core.
     // =========================================================================
     let repetitionCounts = {};
 
