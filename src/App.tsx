@@ -39,6 +39,7 @@ export default function App() {
   const [historyList, setHistoryList] = useState<MoveRow[]>([]);
   const [previewPly, setPreviewPly] = useState<number | null>(null);
   const [drawClaimReason, setDrawClaimReason] = useState<'fiftyMoveRule' | 'threefoldRepetition' | null>(null);
+  const [drawClaimIntendedMoveAvailable, setDrawClaimIntendedMoveAvailable] = useState(false);
   const [isTourActive, setIsTourActive] = useState(false);
   // Non-null when the 3D engine cannot run: replaces the (otherwise endless) loader.
   const [engineError, setEngineError] = useState<null | 'init' | 'contextLost'>(null);
@@ -186,6 +187,7 @@ export default function App() {
   useEffect(() => {
     return onEngineEvent('drawClaimChanged', (payload) => {
       setDrawClaimReason(payload.claimableReason);
+      setDrawClaimIntendedMoveAvailable(payload.intendedMoveAvailable);
     });
   }, []);
 
@@ -273,6 +275,26 @@ export default function App() {
       busy: t.moveInputBusy,
       gameOver: t.moveInputGameOver,
       illegal: t.moveInputIllegal,
+    }[res.reason || 'illegal'];
+    setMoveTextError(msg);
+  };
+
+  const handleClaimDrawByIntendedMove = () => {
+    const res = wizardChessRef.current?.claimDrawByMoveText?.(moveText);
+    if (!res) return;
+    if (res.ok) {
+      setMoveText('');
+      setMoveTextError('');
+      setDrawerOpen(false);
+      return;
+    }
+    const msg = {
+      empty: '',
+      notYourTurn: t.moveInputNotYourTurn,
+      busy: t.moveInputBusy,
+      gameOver: t.moveInputGameOver,
+      illegal: t.moveInputIllegal,
+      notClaimable: t.moveInputNotClaimable,
     }[res.reason || 'illegal'];
     setMoveTextError(msg);
   };
@@ -1012,6 +1034,17 @@ export default function App() {
                 />
                 <button type="submit" className="hud-btn" id="btn-move-input">{t.moveInputGo}</button>
               </div>
+              {drawClaimIntendedMoveAvailable && (
+                <button
+                  type="button"
+                  className="hud-btn"
+                  id="btn-claim-draw-by-intended"
+                  disabled={!moveText.trim()}
+                  onClick={handleClaimDrawByIntendedMove}
+                >
+                  {t.btnClaimDrawByIntendedMove}
+                </button>
+              )}
               <div id="move-input-error" className="move-input-error" role="alert">{moveTextError}</div>
             </form>
 
