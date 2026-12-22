@@ -32,6 +32,8 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       isRunning: boolean;
       flagFallen: boolean;
     };
+    loadNotation: (pgn: string, opts?: { orientCamera?: boolean }) => { ok: boolean; count: number };
+    stepScriptForward: () => boolean;
     setupCustomScenario: (pieces: Array<{ type: string; color: string; r: number; c: number }>, turn?: string) => void;
     triggerCheckmateSequence: (defeatedColor: string, winnerColor: string) => boolean;
     getState: () => {
@@ -263,5 +265,43 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(replay.second.angle).toBeGreaterThan(80);
   expect(replay.second.attackerSquare).toBeNull();
   expect(replay.second.kingSquare).toMatchObject({ type: 'rook', color: 'b' });
+
+  // Chess960 PGN playback must retain castling intent when O-O shares the
+  // king's destination with a legal one-square king move (f1-g1).
+  const chess960Castle = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess;
+    if (!api || typeof api.loadNotation !== 'function' ||
+        typeof api.stepScriptForward !== 'function' ||
+        typeof api.getBoardStateSummary !== 'function') {
+      throw new Error('Chess960 PGN playback test API is unavailable');
+    }
+    const fen = '4k3/8/8/8/8/8/8/5K1R w H - 0 1';
+    const pgn = [
+      '[Variant "Chess960"]',
+      '[SetUp "1"]',
+      '[FEN "' + fen + '"]',
+      '',
+      '1. O-O *'
+    ].join('\\n');
+    const loaded = api.loadNotation(pgn, { orientCamera: false });
+    const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
+    if (highlight) highlight.checked = true;
+    const accepted = api.stepScriptForward();
+    api.stepBy(1.6, 40);
+    const board = api.getBoardStateSummary();
+    return {
+      loaded,
+      accepted,
+      kingOnG1: board[7][6],
+      rookOnF1: board[7][5],
+      h1: board[7][7]
+    };
+  });
+
+  expect(chess960Castle.loaded).toMatchObject({ ok: true, count: 1 });
+  expect(chess960Castle.accepted).toBe(true);
+  expect(chess960Castle.kingOnG1).toMatchObject({ type: 'king', color: 'w' });
+  expect(chess960Castle.rookOnF1).toMatchObject({ type: 'rook', color: 'w' });
+  expect(chess960Castle.h1).toBeNull();
 
 });
