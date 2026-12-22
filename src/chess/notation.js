@@ -72,7 +72,7 @@ function findCastlingMove(moves, rawTok) {
 }
 
 /** Coordinate / UCI notation (e.g. e2e4, e2-e4, e4xd5, g1f3, e7e8q). */
-function findUciMove(moves, rawTok) {
+function findUciMove(moves, rawTok, variant = 'standard') {
   const uci = rawTok.match(UCI_PATTERN);
   if (!uci) return null;
   const fromC = uci[1].charCodeAt(0) - 97;
@@ -80,6 +80,19 @@ function findUciMove(moves, rawTok) {
   const toC = uci[3].charCodeAt(0) - 97;
   const toR = 8 - parseInt(uci[4], 10);
   const promo = uci[5] ? uci[5].toLowerCase() : null;
+
+  // UCI_Chess960 encodes castling as the king moving to the castling rook's
+  // starting square (for example f1h1), not to the king's final square.
+  // Standard UCI keeps its usual king-destination encoding (e1g1).
+  if (variant === 'chess960' && !promo && uci[0][2] !== 'x') {
+    const castle = moves.find((m) =>
+      m.castle &&
+      m.from.r === fromR && m.from.c === fromC &&
+      m.from.r === toR && m.castleRookFrom === toC
+    );
+    if (castle) return castle;
+  }
+
   return (
     moves.find((m) =>
       m.from.r === fromR && m.from.c === fromC &&
@@ -271,7 +284,7 @@ export function parseNotationToMoves(notationText, options = {}) {
     const moves = legalMoves(state);
     const matched =
       findCastlingMove(moves, rawTok) ||
-      findUciMove(moves, rawTok) ||
+      findUciMove(moves, rawTok, variant) ||
       findSanMove(state, moves, rawTok);
 
     if (!matched) {
