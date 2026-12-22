@@ -464,10 +464,12 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       '[SetUp "1"]',
       '[FEN "4k3/8/8/8/8/8/8/4K2R w - - 149 76"]',
       '',
-      '*'
+      '1. Rh2 *'
     ].join('\n');
     const loaded = api.loadNotation(pgn, { orientCamera: false });
-    const accepted = api.executeChessMove(7, 7, 6, 7);
+    const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
+    if (highlight) highlight.checked = false;
+    const accepted = api.stepScriptForward();
     api.stepBy(1.6, 40);
     return {
       loaded,
@@ -477,7 +479,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       resultText: document.getElementById('turn-text')?.textContent || ''
     };
   });
-  expect(seventyFive.loaded).toMatchObject({ ok: true, count: 0 });
+  expect(seventyFive.loaded).toMatchObject({ ok: true, count: 1 });
   expect(seventyFive.accepted).toBe(true);
   expect(seventyFive.gameOver).toBe(true);
   expect(seventyFive.claimReason).toBeNull();
