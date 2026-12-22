@@ -17,6 +17,9 @@ export interface Translations {
   drawInsufficientMaterial: string;
   drawFiftyMoveRule: string;
   drawThreefoldRepetition: string;
+  drawFivefoldRepetition: string;
+  drawSeventyFiveMoveRule: string;
+  btnClaimDraw: string;
   playingAsWhite: string;
   playingAsBlack: string;
   btnPlayAsWhite: string;
@@ -231,6 +234,9 @@ export const translations: Record<Language, Translations> = {
     drawInsufficientMaterial: 'Draw — Insufficient Material',
     drawFiftyMoveRule: 'Draw — Fifty-Move Rule',
     drawThreefoldRepetition: 'Draw — Threefold Repetition',
+    drawFivefoldRepetition: 'Draw — Fivefold Repetition',
+    drawSeventyFiveMoveRule: 'Draw — Seventy-Five-Move Rule',
+    btnClaimDraw: 'Claim Draw',
     playingAsWhite: 'Playing as White',
     playingAsBlack: 'Playing as Black',
     btnPlayAsWhite: 'Play as White',
@@ -431,6 +437,9 @@ export const translations: Record<Language, Translations> = {
     drawInsufficientMaterial: 'Ничья — недостаточный материал',
     drawFiftyMoveRule: 'Ничья — правило 50 ходов',
     drawThreefoldRepetition: 'Ничья — троекратное повторение',
+    drawFivefoldRepetition: 'Ничья — пятикратное повторение',
+    drawSeventyFiveMoveRule: 'Ничья — правило 75 ходов',
+    btnClaimDraw: 'Заявить ничью',
     playingAsWhite: 'Игра за белых',
     playingAsBlack: 'Игра за чёрных',
     btnPlayAsWhite: 'Играть за белых',
