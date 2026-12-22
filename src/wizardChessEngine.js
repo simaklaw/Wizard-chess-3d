@@ -10,7 +10,7 @@ import { emitEngineEvent } from './engineBus.ts';
 import { parseNotationToMoves, startingFenFromPgn, variantForPgnImport } from './chess/notation.js';
 import { TIME_CONTROLS, DEFAULT_TIME_CONTROL, formatClockTime } from './chess/timeControls.js';
 import { generateChess960BackRow, chess960StartFen as buildChess960StartFen } from './chess/chess960.js';
-import { toCoreBoard as adapterToCoreBoard, buildCoreState as adapterBuildCoreState, halfmoveClock as adapterHalfmoveClock, drawReason, fenStateToEnginePosition } from './chess/engineAdapter.js';
+import { toCoreBoard as adapterToCoreBoard, buildCoreState as adapterBuildCoreState, halfmoveClock as adapterHalfmoveClock, drawReason, fenStateToEnginePosition, coreMovesToEngineMoves } from './chess/engineAdapter.js';
 import { createClock, resetClock, addIncrement, stepClock } from './chess/clock.js';
 import { buildPgn } from './chess/pgn.js';
 import { BOARD_STONE_LOOKS } from './boardStoneLooks.js';
@@ -3708,15 +3708,7 @@ export function initWizardChess() {
     }
 
     function getAllLegalMoves(color) {
-      const all = [];
-      const seen = new Set();
-      for (const m of coreLegalMovesFor(color)) {
-        const key = m.from.r + ',' + m.from.c + ',' + m.to.r + ',' + m.to.c;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        all.push({ fromR: m.from.r, fromC: m.from.c, toR: m.to.r, toC: m.to.c, capture: Boolean(m.capture || m.isEnPassant) });
-      }
-      return all;
+      return coreMovesToEngineMoves(coreLegalMovesFor(color));
     }
 
     // =========================================================================
@@ -5255,7 +5247,8 @@ export function initWizardChess() {
         m.fromR === candidate.fromR &&
         m.fromC === candidate.fromC &&
         m.toR === candidate.toR &&
-        m.toC === candidate.toC
+        m.toC === candidate.toC &&
+        m.castle === Boolean(candidate.castle)
       );
     }
 
