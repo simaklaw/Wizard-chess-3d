@@ -357,6 +357,15 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       { name: 'stationary-rook', fen: '4k3/8/8/8/8/8/8/4KR2 w F - 0 1' },
       { name: 'crossing-king-and-rook', fen: '4k3/8/8/8/8/8/8/5KR1 w G - 0 1' }
     ];
+    const settleMove = () => {
+      const started = performance.now();
+      let pumps = 0;
+      while (api.getState().isAnimatingMove && performance.now() - started < 30000) {
+        api.stepBy(0.05, 4);
+        pumps += 1;
+      }
+      return { settled: !api.getState().isAnimatingMove, pumps };
+    };
     return cases.map(({ name, fen }) => {
       const pgn = [
         '[Variant "Chess960"]',
@@ -369,13 +378,14 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       const highlight = document.getElementById('chk-premove-highlight') as HTMLInputElement | null;
       if (highlight) highlight.checked = true;
       const accepted = api.stepScriptForward();
-      api.stepBy(1.6, 40);
+      const settled = settleMove();
       const board = api.getBoardStateSummary();
       const state = api.getState();
       return {
         name,
         loaded,
         accepted,
+        settled,
         kingOnG1: board[7][6],
         rookOnF1: board[7][5],
         h1: board[7][7],
@@ -422,7 +432,10 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     const steps: boolean[] = [];
     for (let i = 0; i < 8; i++) {
       steps.push(api.stepScriptForward());
-      api.stepBy(1.6, 40);
+      const started = performance.now();
+      while (api.getState().isAnimatingMove && performance.now() - started < 30000) {
+        api.stepBy(0.05, 4);
+      }
     }
     return {
       loaded,
