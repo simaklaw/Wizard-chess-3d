@@ -78,17 +78,12 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       pumps: number;
       stepError: string | null;
       historyLen: number;
-    } = { accepted: false, acceptedError: null, pumps: 0, stepError: null, historyLen: 0 };
-    const started = performance.now();
-    while (out.historyLen === 0 && performance.now() - started < 30000) {
-      if (!out.accepted) {
-        try {
-          out.accepted = Boolean(api.executeChessMove(6, 4, 4, 4));
-        } catch (err) {
-          out.acceptedError = String((err as Error)?.stack || err);
-          break;
-        }
-      }
+    } = { accepted: true, acceptedError: null, pumps: 0, stepError: null, historyLen: 0 };
+    // The move was already accepted by the waitForFunction above. Do not
+    // submit it a second time while its animation is active. Advance a fixed
+    // amount of simulation time instead of relying on performance.now() in a
+    // synchronous page.evaluate loop (which can stall in headless CI).
+    for (let pump = 0; pump < 80 && out.historyLen === 0; pump++) {
       try {
         api.stepBy(0.05, 4);
         out.pumps += 1;
