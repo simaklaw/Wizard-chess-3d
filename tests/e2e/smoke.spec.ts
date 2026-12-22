@@ -361,7 +361,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
         '[FEN "' + fen + '"]',
         '',
         '1. O-O *'
-      ].join('\\n');
+      ].join('\n');
       const loaded = api.loadNotation(pgn, { orientCamera: false });
       const accepted = api.stepScriptForward();
       api.stepBy(1.2, 36);
@@ -373,8 +373,6 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
         kingOnG1: board[7][6],
         rookOnF1: board[7][5],
         h1: board[7][7],
-        f1: board[7][5],
-        g1: board[7][6]
       };
     });
   });
