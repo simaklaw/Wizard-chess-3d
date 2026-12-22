@@ -271,7 +271,11 @@ export function variantForPgnImport(notationText, options = {}) {
 }
 
 export function parseNotationToMoves(notationText, options = {}) {
-  const variant = variantForPgnImport(notationText, options);
+  // Always parse the PGN header first so unsupported Variant tags are still rejected.
+  const declaredVariant = variantFromPgn(notationText);
+  const variant = declaredVariant || (
+    String(options.variant || 'standard').toLowerCase() === 'chess960' ? 'chess960' : 'standard'
+  );
   const startingFen = startingFenFromPgn(notationText, options);
   if (variant === 'chess960' && !startingFen) {
     throw new Error('Chess960 PGN requires a SetUp "1" tag and FEN header');
