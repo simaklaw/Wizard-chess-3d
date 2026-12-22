@@ -401,6 +401,8 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
         isAnimatingMove: state.isAnimatingMove,
         currentTurn: state.currentTurn,
         historyLength: api.getMoveHistoryNotation().length,
+        finalFen: api.getGameFen?.(),
+        boardSnapshot: board,
       };
     });
   });
@@ -440,14 +442,11 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     const steps: boolean[] = [];
     for (let i = 0; i < 8; i++) {
       steps.push(api.stepScriptForward());
-      const started = performance.now();
-      // Advance the pre-move highlight phase too; it precedes isAnimatingMove.
-      for (let pump = 0; pump < 20 && !api.getState().isAnimatingMove &&
-           performance.now() - started < 30000; pump++) {
+      // Pump a bounded number of simulation slices. A wall-clock timeout
+      // cannot protect a synchronous loop if stepBy stops advancing time.
+      for (let pump = 0; pump < 240; pump++) {
         api.stepBy(0.05, 4);
-      }
-      while (api.getState().isAnimatingMove && performance.now() - started < 30000) {
-        api.stepBy(0.05, 4);
+        if (!api.getState().isAnimatingMove && pump >= 20) break;
       }
     }
     return {
