@@ -47,6 +47,8 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       isAnimatingMove: boolean;
     };
     getBoardStateSummary: () => Array<Array<{ type: string; color: string; r: number; c: number } | null>>;
+    getDrawClaimReason: () => 'fiftyMoveRule' | 'threefoldRepetition' | null;
+    claimDraw: () => boolean;
   };
   await page.waitForFunction(() => Boolean((window as unknown as { wizardChess?: object }).wizardChess), null as unknown as string, { timeout: 180000, polling: 1000 });
   // The board becomes real only after the async asset load; retry the tour
@@ -387,5 +389,45 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     expect(result.rookOnF1, result.name).toMatchObject({ type: 'rook', color: 'w' });
     expect(result.h1, result.name).toBeNull();
   }
+
+  // Threefold repetition is claimable, not an automatic game end.
+  const repetition = await page.evaluate(() => {
+    const api = (window as unknown as { wizardChess?: Api }).wizardChess;
+    if (!api || typeof api.loadNotation !== 'function' ||
+        typeof api.stepScriptForward !== 'function' ||
+        typeof api.getState !== 'function' ||
+        typeof api.getDrawClaimReason !== 'function' ||
+        typeof api.claimDraw !== 'function') {
+      throw new Error('FIDE draw-claim test API is unavailable');
+    }
+    const pgn = [
+      '[Event "Threefold claim test"]',
+      '',
+      '1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 *'
+    ].join('\\n');
+    const loaded = api.loadNotation(pgn, { orientCamera: false });
+    const steps: boolean[] = [];
+    for (let i = 0; i < 8; i++) {
+      steps.push(api.stepScriptForward());
+      api.stepBy(1.6, 40);
+    }
+    return {
+      loaded,
+      steps,
+      reason: api.getDrawClaimReason(),
+      gameOverBeforeClaim: api.getState().gameOver,
+      claimed: api.claimDraw(),
+      gameOverAfterClaim: api.getState().gameOver
+    };
+  });
+
+  expect(repetition.loaded).toMatchObject({ ok: true, count: 8 });
+  expect(repetition.steps.every(Boolean)).toBe(true);
+  expect(repetition.reason).toBe('threefoldRepetition');
+  expect(repetition.gameOverBeforeClaim).toBe(false);
+  expect(repetition.claimed).toBe(true);
+  expect(repetition.gameOverAfterClaim).toBe(true);
+  await page.locator('#btn-menu-toggle').click();
+  await expect(page.locator('#btn-claim-draw')).toBeHidden();
 
 });
