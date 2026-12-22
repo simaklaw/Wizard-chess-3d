@@ -165,6 +165,15 @@ test('FIDE: a player may claim threefold by declaring the move that creates the 
     move.to.r === intended.to.r && move.to.c === intended.to.c
   );
   assert.equal(result?.reason, 'threefoldRepetition');
+
+  const fivefoldClaims = drawClaimableIntendedMoves(state, { [repeatedKey]: 4 });
+  const fivefoldCandidate = fivefoldClaims.find(({ move }) =>
+    move.from.r === intended.from.r && move.from.c === intended.from.c &&
+    move.to.r === intended.to.r && move.to.c === intended.to.c
+  );
+  assert.equal(fivefoldCandidate?.reason, 'threefoldRepetition',
+    'the player can still claim before a declared move that would create a fifth occurrence');
+
   assert.equal(drawClaimableIntendedMoves(state, { [repeatedKey]: 1 }).length, 0,
     'two total appearances are not enough before the intended move');
 });
