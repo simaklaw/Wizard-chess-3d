@@ -44,6 +44,18 @@ test('parses UCI moves and castling', () => {
   assert.equal(castle.pieceType, 'king');
 });
 
+test('Chess960 UCI castling targets the rook origin, not the king destination', () => {
+  const fen = '4k3/8/8/8/8/8/8/5K1R w H - 0 1';
+
+  const [castle] = parseNotationToMoves('f1h1', { fen });
+  assert.equal(castle.castle, 'k');
+  assert.equal(castle.castleRookFrom, 7);
+  assert.equal(castle.castleRookTo, 5);
+
+  const [kingStep] = parseNotationToMoves('f1g1', { fen });
+  assert.equal(kingStep.castle, null, 'the king-to-destination coordinate remains an ordinary king move');
+});
+
 test('parses SAN castling (O-O) and disambiguation (Nbd7)', () => {
   const moves = parseNotationToMoves('1. d4 d5 2. Nf3 Nf6 3. Nc3 e6 4. Bf4 Bd6 5. e3 O-O 6. Bd3 Nbd7');
   assert.equal(moves.length, 12);
