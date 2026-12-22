@@ -360,6 +360,14 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     const settleMove = () => {
       const started = performance.now();
       let pumps = 0;
+      // stepScriptForward may first schedule a 0.62s pre-move highlight.
+      // That phase is not isAnimatingMove yet, so pump it before waiting
+      // for the actual move animation to settle.
+      while (api.getState().isAnimatingMove === false &&
+             pumps < 20 && performance.now() - started < 30000) {
+        api.stepBy(0.05, 4);
+        pumps += 1;
+      }
       while (api.getState().isAnimatingMove && performance.now() - started < 30000) {
         api.stepBy(0.05, 4);
         pumps += 1;
@@ -433,6 +441,11 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     for (let i = 0; i < 8; i++) {
       steps.push(api.stepScriptForward());
       const started = performance.now();
+      // Advance the pre-move highlight phase too; it precedes isAnimatingMove.
+      for (let pump = 0; pump < 20 && !api.getState().isAnimatingMove &&
+           performance.now() - started < 30000; pump++) {
+        api.stepBy(0.05, 4);
+      }
       while (api.getState().isAnimatingMove && performance.now() - started < 30000) {
         api.stepBy(0.05, 4);
       }
