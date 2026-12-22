@@ -45,6 +45,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       };
       currentTurn: string;
       isAnimatingMove: boolean;
+      preMoveHighlightActive: boolean;
       gameOver: boolean;
     };
     getBoardStateSummary: () => Array<Array<{ type: string; color: string; r: number; c: number } | null>>;
@@ -358,21 +359,23 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       { name: 'crossing-king-and-rook', fen: '4k3/8/8/8/8/8/8/5KR1 w G - 0 1' }
     ];
     const settleMove = () => {
-      const started = performance.now();
       let pumps = 0;
-      // stepScriptForward may first schedule a 0.62s pre-move highlight.
-      // That phase is not isAnimatingMove yet, so pump it before waiting
-      // for the actual move animation to settle.
-      while (api.getState().isAnimatingMove === false &&
-             pumps < 20 && performance.now() - started < 30000) {
+      // Advance a bounded amount of simulation time. The pre-move highlight
+      // is separate from isAnimatingMove, so require both phases to finish.
+      // A broken animation returns settled:false instead of trapping Playwright.
+      for (; pumps < 240; pumps++) {
         api.stepBy(0.05, 4);
-        pumps += 1;
+        const state = api.getState();
+        if (pumps >= 19 && !state.isAnimatingMove && !state.preMoveHighlightActive) {
+          pumps += 1;
+          break;
+        }
       }
-      while (api.getState().isAnimatingMove && performance.now() - started < 30000) {
-        api.stepBy(0.05, 4);
-        pumps += 1;
-      }
-      return { settled: !api.getState().isAnimatingMove, pumps };
+      const state = api.getState();
+      return {
+        settled: !state.isAnimatingMove && !state.preMoveHighlightActive,
+        pumps
+      };
     };
     return cases.map(({ name, fen }) => {
       const pgn = [
