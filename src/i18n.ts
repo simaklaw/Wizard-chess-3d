@@ -20,6 +20,7 @@ export interface Translations {
   drawFivefoldRepetition: string;
   drawSeventyFiveMoveRule: string;
   btnClaimDraw: string;
+  btnClaimDrawByIntendedMove: string;
   playingAsWhite: string;
   playingAsBlack: string;
   btnPlayAsWhite: string;
@@ -198,6 +199,7 @@ export interface Translations {
   moveInputNotYourTurn: string;
   moveInputBusy: string;
   moveInputGameOver: string;
+  moveInputNotClaimable: string;
   scriptMoveN: string;
   scriptMoveCustom: string;
   scriptStepNext: string;
@@ -237,6 +239,7 @@ export const translations: Record<Language, Translations> = {
     drawFivefoldRepetition: 'Draw — Fivefold Repetition',
     drawSeventyFiveMoveRule: 'Draw — Seventy-Five-Move Rule',
     btnClaimDraw: 'Claim Draw',
+    btnClaimDrawByIntendedMove: 'Claim draw by this move',
     playingAsWhite: 'Playing as White',
     playingAsBlack: 'Playing as Black',
     btnPlayAsWhite: 'Play as White',
@@ -403,6 +406,7 @@ export const translations: Record<Language, Translations> = {
     moveInputNotYourTurn: 'It is not your turn.',
     moveInputBusy: 'Wait for the animation to finish.',
     moveInputGameOver: 'The game is over.',
+    moveInputNotClaimable: 'This move would not create a claimable draw.',
     scriptMoveN: 'Move {n}',
     scriptMoveCustom: 'Move {n}: custom takeover',
     scriptStepNext: 'Step {i}/{total}, next: {san}',
@@ -440,6 +444,7 @@ export const translations: Record<Language, Translations> = {
     drawFivefoldRepetition: 'Ничья — пятикратное повторение',
     drawSeventyFiveMoveRule: 'Ничья — правило 75 ходов',
     btnClaimDraw: 'Заявить ничью',
+    btnClaimDrawByIntendedMove: 'Заявить ничью этим ходом',
     playingAsWhite: 'Игра за белых',
     playingAsBlack: 'Игра за чёрных',
     btnPlayAsWhite: 'Играть за белых',
@@ -606,6 +611,7 @@ export const translations: Record<Language, Translations> = {
     moveInputNotYourTurn: 'Сейчас не ваш ход.',
     moveInputBusy: 'Дождитесь окончания анимации.',
     moveInputGameOver: 'Партия окончена.',
+    moveInputNotClaimable: 'Этот ход не создаёт право заявить ничью.',
     scriptMoveN: 'Ход {n}',
     scriptMoveCustom: 'Ход {n}: свой ход',
     scriptStepNext: 'Шаг {i}/{total}, далее: {san}',
