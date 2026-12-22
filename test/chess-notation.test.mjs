@@ -62,6 +62,9 @@ test('Chess960 UCI castling targets the rook origin, not the king destination', 
   const [kingStep] = parseNotationToMoves(pgnFor('f1g1'));
   assert.equal(kingStep.castle, null, 'the king-to-destination coordinate remains an ordinary king move');
 
+  const [interactiveCastle] = parseNotationToMoves('f1h1', { fen, variant: 'chess960' });
+  assert.equal(interactiveCastle.castle, 'k', 'coordinate input in a live Chess960 game uses the active variant');
+
   const standardFen = '4k3/8/8/8/8/8/8/4K2R w K - 0 1';
   assert.equal(
     parseNotationToMoves('e1h1', { fen: standardFen }).length,
