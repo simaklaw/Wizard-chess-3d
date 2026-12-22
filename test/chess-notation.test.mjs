@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { parseNotationToMoves, variantForPgnImport } from '../src/chess/notation.js';
+import { fenToState, legalMoves } from '../src/chess/rules.js';
 
 test('parses the default director game: SAN, captures, check suffixes', () => {
   const pgn =
@@ -329,4 +330,25 @@ test('PGN import resolves Standard by default instead of retaining a previous Ch
   assert.equal(variantForPgnImport('[Variant "Standard"]'), 'standard');
   assert.equal(variantForPgnImport('1. e4 e5'), 'standard',
     'a PGN without a Variant tag uses the Standard starting position');
+});
+
+
+test('Chess960 PGN preserves castling intent when the king can also step to the same square', () => {
+  const fen = '4k3/8/8/8/8/8/8/5K1R w H - 0 1';
+  const matchingMoves = legalMoves(fenToState(fen)).filter((move) =>
+    move.from.r === 7 && move.from.c === 5 && move.to.r === 7 && move.to.c === 6
+  );
+  assert.deepEqual(matchingMoves.map((move) => Boolean(move.castle)), [false, true]);
+
+  const pgn = [
+    '[Variant "Chess960"]',
+    '[SetUp "1"]',
+    '[FEN "' + fen + '"]',
+    '',
+    '1. O-O *'
+  ].join('\\n');
+  const [move] = parseNotationToMoves(pgn);
+  assert.equal(move.castle, 'k');
+  assert.equal(move.castleRookFrom, 7);
+  assert.equal(move.castleRookTo, 5);
 });
