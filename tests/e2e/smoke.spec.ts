@@ -363,7 +363,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       // Advance a bounded amount of simulation time. The pre-move highlight
       // is separate from isAnimatingMove, so require both phases to finish.
       // A broken animation returns settled:false instead of trapping Playwright.
-      for (; pumps < 240; pumps++) {
+      for (; pumps < 80; pumps++) {
         api.stepBy(0.05, 4);
         const state = api.getState();
         if (pumps >= 19 && !state.isAnimatingMove && !state.preMoveHighlightActive) {
@@ -411,8 +411,8 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   });
 
   const failedSpecialCastle = specialCastles.find((result) =>
-    !result.loaded?.ok || !result.accepted || result.kingOnG1?.type !== 'king' ||
-    result.rookOnF1?.type !== 'rook' || result.h1 !== null
+    !result.loaded?.ok || !result.accepted || !result.settled?.settled ||
+    result.kingOnG1?.type !== 'king' || result.rookOnF1?.type !== 'rook' || result.h1 !== null
   );
   if (failedSpecialCastle) {
     throw new Error(`Chess960 special-castling state mismatch: ${JSON.stringify(failedSpecialCastle)}`);
