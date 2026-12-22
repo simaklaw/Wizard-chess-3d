@@ -383,3 +383,49 @@ test('repetition identity ignores en passant when the capture exposes the king',
   assert.equal(legalMoves(pinned).some((move) => move.isEnPassant), false);
   assert.equal(positionKey(pinned), positionKey(withoutEp));
 });
+
+
+test('Chess960: castling geometry works for both sides in all 960 layouts', () => {
+  for (let id = 0; id < 960; id++) {
+    const layout = generateChess960Layout(id);
+    const kingFile = layout.indexOf('k');
+    const rookFiles = layout.map((piece, file) => piece === 'r' ? file : -1).filter((file) => file >= 0);
+    const rank = (() => {
+      let out = '';
+      let emptyRun = 0;
+      for (const piece of layout) {
+        const glyph = piece === 'k' ? 'K' : piece === 'r' ? 'R' : null;
+        if (!glyph) {
+          emptyRun++;
+          continue;
+        }
+        if (emptyRun) out += String(emptyRun);
+        emptyRun = 0;
+        out += glyph;
+      }
+      if (emptyRun) out += String(emptyRun);
+      return out;
+    })();
+    const rights = rookFiles.map((file) => String.fromCharCode(65 + file)).join('');
+    const fen = '4k3/8/8/8/8/8/8/' + rank + ' w ' + rights + ' - 0 1';
+
+    for (const side of ['q', 'k']) {
+      const state = fenToState(fen);
+      const rookFrom = side === 'k'
+        ? Math.max(...rookFiles.filter((file) => file > kingFile))
+        : Math.min(...rookFiles.filter((file) => file < kingFile));
+      const otherRook = rookFiles.find((file) => file !== rookFrom);
+      state.board[7][otherRook] = null;
+
+      const castle = legalMoves(state).find((move) => move.castle === side);
+      assert.ok(castle, 'layout ' + id + ' must allow ' + (side === 'k' ? 'kingside' : 'queenside') + ' castling when the other rook is cleared');
+      assert.equal(castle.castleRookFrom, rookFrom);
+
+      const after = makeMove(state, castle);
+      const kingTo = side === 'k' ? 6 : 2;
+      const rookTo = side === 'k' ? 5 : 3;
+      assert.deepEqual(after.board[7][kingTo], { type: 'k', color: 'w' }, 'layout ' + id + ': king final square');
+      assert.deepEqual(after.board[7][rookTo], { type: 'r', color: 'w' }, 'layout ' + id + ': rook final square');
+    }
+  }
+});
