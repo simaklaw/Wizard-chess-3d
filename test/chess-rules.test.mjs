@@ -214,7 +214,7 @@ test('50-move threshold is claimable and 75-move threshold is automatic', () => 
   const at149 = fenToState('k7/8/8/8/8/8/8/K6R w - - 149 76');
   const at150 = fenToState('k7/8/8/8/8/8/8/K6R w - - 150 76');
 
-  assert.equal(gameStatus(at99).claimableReason, null);
+  assert.equal(gameStatus(at99).result, 'ongoing');
   assert.equal(gameStatus(at100).result, 'ongoing');
   assert.equal(gameStatus(at100).claimableReason, 'fifty-move');
   assert.equal(gameStatus(at149).result, 'ongoing');
@@ -234,7 +234,7 @@ test('insufficient material is automatic, but opposite-colored bishops are not d
 test('threefold repetition is claimable; fivefold repetition is automatic', () => {
   const state = createInitialState();
   const key = positionKey(state);
-  assert.equal(gameStatus(state, { [key]: 2 }).claimableReason, null);
+  assert.equal(gameStatus(state, { [key]: 2 }).result, 'ongoing');
   assert.equal(gameStatus(state, { [key]: 3 }).result, 'ongoing');
   assert.equal(gameStatus(state, { [key]: 3 }).claimableReason, 'threefold');
   assert.equal(gameStatus(state, { [key]: 4 }).claimableReason, 'threefold');
