@@ -39,6 +39,8 @@ export interface EngineEventMap {
   engineError: { kind: 'init' | 'contextLost'; message?: string };
   /** A human pawn reached its last rank and needs an explicit promotion choice. */
   promotionRequested: { color: 'w' | 'b' };
+  /** A currently claimable draw changed as the live position changed. */
+  drawClaimChanged: { claimableReason: 'fiftyMoveRule' | 'threefoldRepetition' | null };
   /** A game reached its final state (single finish per game, from the engine). */
   gameEnded: {
     result: 'win' | 'loss' | 'draw';
@@ -131,6 +133,9 @@ export interface WizardChessApi {
   getRenderQuality(): "low" | "medium" | "high";
   /** Best move for the side to move (quick main-thread search) or null. */
   getBestHintMove(): Promise<{ from: string; to: string; san: string; score: number } | null>;
+  /** Claim a currently available threefold-repetition or 50-move draw. */
+  claimDraw(): boolean;
+  getDrawClaimReason(): 'fiftyMoveRule' | 'threefoldRepetition' | null;
   getMoveHistoryNotation(): MoveRow[];
   updateMoveHistoryDOM(): void;
   previewHistoryPly(idx: number): boolean;
