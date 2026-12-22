@@ -84,3 +84,39 @@ export function drawReason(coreState, repetitionCounts) {
   if ((repetitionCounts[positionKey(coreState)] || 0) >= 3) return 'threefoldRepetition';
   return null;
 }
+
+
+/**
+ * Map core legal moves to the engine's compact move shape.
+ * Keep Chess960 castling distinct when a king step shares its destination;
+ * promotions still collapse to one destination because the UI chooses later.
+ */
+export function coreMovesToEngineMoves(coreMoves) {
+  const result = [];
+  const seen = new Set();
+  for (const move of coreMoves) {
+    const castle = Boolean(move.castle);
+    const key = [
+      move.from.r,
+      move.from.c,
+      move.to.r,
+      move.to.c,
+      castle ? 'castle' : 'step'
+    ].join(',');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({
+      fromR: move.from.r,
+      fromC: move.from.c,
+      toR: move.to.r,
+      toC: move.to.c,
+      capture: Boolean(move.capture || move.isEnPassant),
+      castle,
+      ...(castle ? {
+        rookFromC: move.castleRookFrom,
+        rookToC: move.castleRookTo
+      } : {})
+    });
+  }
+  return result;
+}
