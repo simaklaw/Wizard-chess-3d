@@ -2526,7 +2526,7 @@ export function initWizardChess() {
       }
       if (parsed.length !== 1) return { ok: false, reason: 'illegal' };
       const mv = parsed[0];
-      const done = executeChessMove(mv.fromR, mv.fromC, mv.toR, mv.toC, { promotion: mv.promotion });
+      const done = executeChessMove(mv.fromR, mv.fromC, mv.toR, mv.toC, { promotion: mv.promotion, castle: Boolean(mv.castle) });
       return done ? { ok: true } : { ok: false, reason: 'illegal' };
     }
 
@@ -5515,7 +5515,7 @@ export function initWizardChess() {
         const mv = preMoveHighlightTask.move;
         const fromScriptFlag = Boolean(preMoveHighlightTask.fromScript);
         preMoveHighlightTask = null;
-        executeChessMove(mv.fromR, mv.fromC, mv.toR, mv.toC, { fromScript: fromScriptFlag, promotion: mv.promotion });
+        executeChessMove(mv.fromR, mv.fromC, mv.toR, mv.toC, { fromScript: fromScriptFlag, promotion: mv.promotion, castle: Boolean(mv.castle) });
       }
       let safety = 0;
       while (activeMoveTweens.length > 0 && safety < 200) {
@@ -5586,7 +5586,8 @@ export function initWizardChess() {
           fromC: aiFallback.fromC,
           toR: aiFallback.toR,
           toC: aiFallback.toC,
-          color: currentTurn
+          color: currentTurn,
+          castle: Boolean(aiFallback.castle)
         };
         isFromScript = false;
       }
@@ -5615,7 +5616,8 @@ export function initWizardChess() {
 
       return executeChessMove(nextMove.fromR, nextMove.fromC, nextMove.toR, nextMove.toC, {
         fromScript: isFromScript,
-        promotion: nextMove.promotion
+        promotion: nextMove.promotion,
+        castle: Boolean(nextMove.castle)
       });
     }
 
