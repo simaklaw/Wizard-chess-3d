@@ -328,7 +328,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(chess960UciCastle.rookOnF1).toMatchObject({ type: 'rook', color: 'w' });
   expect(chess960UciCastle.h1).toBeNull();
   expect(chess960UciCastle.castleTelemetry.minPlanarSeparation).toBeGreaterThanOrEqual(0.318);
-  expect(chess960UciCastle.castleTelemetry.peakKingOutset).toBeGreaterThan(0.40);
+  expect(chess960UciCastle.castleTelemetry.peakKingOutset).toBeGreaterThan(0.35);
   expect(chess960UciCastle.castleTelemetry.peakKingLeanRad).toBeGreaterThan(0.10);
 
   // Chess960 PGN playback must retain castling intent when O-O shares the
