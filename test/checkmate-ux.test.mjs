@@ -20,6 +20,7 @@ test('checkmate result stays in the HUD and does not open a blocking overlay', (
   assert.ok(engine.includes("document.getElementById('status-pill')?.classList.remove('game-over')"), 'starting a fresh game must clear the prior result styling');
   assert.ok(engine.includes('clearAllPieces();\n        clearCheckmateSequence();\n        clearSquareHighlights();'), 'scenario resets must dispose the detached fallen king before clearing its replay reference');
   assert.ok(styles.includes('.hud-menu-btn {') && styles.includes('background: var(--color-accent);'), 'the menu action must use the accent treatment');
+  assert.ok(styles.includes('.hud-menu-btn.active'), 'the highlighted menu action must remain legible while its drawer is open');
 });
 
 test('procedural chessboard textures render above the old 256px maps', () => {
