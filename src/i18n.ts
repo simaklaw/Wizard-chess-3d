@@ -315,7 +315,7 @@ export const translations: Record<Language, Translations> = {
     textureMossy: 'Mossy Ruin',
 
     menuButton: 'Menu',
-    menuTitle: 'Sanctum Menu',
+    menuTitle: 'Full Menu',
     matchSettings: 'Match Settings',
     promotionLabel: 'Pawn promotion',
     promotionChoosePrompt: 'Choose the piece for your pawn',
@@ -520,7 +520,7 @@ export const translations: Record<Language, Translations> = {
     textureMossy: 'Мшистые руины',
 
     menuButton: 'Меню',
-    menuTitle: 'Меню святилища',
+    menuTitle: 'Полное меню',
     matchSettings: 'Настройки партии',
     promotionLabel: 'Превращение пешки',
     promotionChoosePrompt: 'Выберите фигуру для превращения пешки',
