@@ -9,7 +9,7 @@
 const BUILD_ID = '__BUILD_ID__';
 const CACHE_NAME = `wizard-chess-${BUILD_ID}`;
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
-const HASHED = /\\/assets\\/[^/]+-[A-Za-z0-9_-]{8,}\\.(?:js|css)$/;
+const isHashedAsset = (pathname) => pathname.includes('/assets/') && /-[A-Za-z0-9_-]{8,}\\./.test(pathname) && /\\.(?:js|css)$/.test(pathname);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -56,7 +56,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (HASHED.test(url.pathname)) {
+  if (isHashedAsset(url.pathname)) {
     const responsePromise = caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request).then((response) => cacheResponse(request, response));
