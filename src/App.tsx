@@ -440,26 +440,6 @@ export default function App() {
     next.click();
   };
 
-  // Checkmate overlay is an alert dialog: focus the first action when it
-  // appears and restore focus to the previously focused element when closed.
-  useEffect(() => {
-    const overlay = document.getElementById('checkmate-overlay');
-    if (!overlay) return;
-    let prevFocus: HTMLElement | null = null;
-    const apply = () => {
-      if (overlay.classList.contains('visible')) {
-        prevFocus = document.activeElement as HTMLElement | null;
-        overlay.querySelector<HTMLElement>('.checkmate-btn')?.focus();
-      } else if (prevFocus) {
-        prevFocus.focus();
-        prevFocus = null;
-      }
-    };
-    const observer = new MutationObserver(apply);
-    observer.observe(overlay, { attributes: true });
-    return () => observer.disconnect();
-  }, []);
-
   const handleSetBoardStone = (styleId: string) => {
     setBoardStone(styleId);
     wizardChessRef.current?.setBoardStoneTexture?.(styleId);
@@ -789,13 +769,14 @@ export default function App() {
 
           <button
             type="button"
-            className={`hud-btn hud-menu-btn ${drawerOpen ? 'active' : ''}`}
+            className={`hud-btn hud-menu-btn primary ${drawerOpen ? 'active' : ''}`}
             ref={menuBtnRef}
             id="btn-menu-toggle"
             onClick={() => setDrawerOpen((prev) => !prev)}
             aria-expanded={drawerOpen}
             aria-controls="side-drawer"
-            title={drawerOpen ? t.closeMobile : t.menuButton}
+            title={drawerOpen ? t.closeMobile : t.menuTitle}
+            aria-label={drawerOpen ? t.closeMobile : t.menuTitle}
           >
             <span className="menu-icon" aria-hidden="true">{drawerOpen ? <Icon name="close" /> : <Icon name="menu" />}</span>
             <span className="menu-label">{drawerOpen ? t.closeMobile : t.menuButton}</span>
@@ -1768,28 +1749,6 @@ export default function App() {
           </div>
         </div>
       )}
-      <div id="checkmate-overlay" role="alertdialog" aria-modal="true" aria-labelledby="checkmate-title" aria-describedby="checkmate-subtitle">
-        <div className="checkmate-banner">
-          <div className="checkmate-ornament">{t.checkmateBannerOrnament}</div>
-          <div className="checkmate-crown" id="checkmate-crown">♔</div>
-          <div className="checkmate-title" id="checkmate-title">{t.checkmateTitle}</div>
-          <div className="checkmate-rule"></div>
-          <div className="checkmate-subtitle" id="checkmate-subtitle">
-            {t.checkmateWhiteTriumphs}
-          </div>
-          <div className="checkmate-actions">
-            <button className="checkmate-btn" id="btn-checkmate-replay">
-              {t.replayKingFall}
-            </button>
-            <button className="checkmate-btn" id="btn-checkmate-newgame">
-              {t.btnNewGame}
-            </button>
-            <button className="checkmate-btn secondary" id="btn-checkmate-dismiss">
-              {t.dismiss}
-            </button>
-          </div>
-        </div>
-      </div>
     </>
   );
 }

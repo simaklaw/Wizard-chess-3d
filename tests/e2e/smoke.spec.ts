@@ -42,6 +42,9 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
         phase: string;
         kingFallAngleDeg: number;
         bannerVisible: boolean;
+        attackerMinSeparation: number | null;
+        strikeContactTriggered: boolean;
+        cameraReturnStarted: boolean;
         replay: { attackerToR: number | null; attackerToC: number | null } | null;
       };
       castleTelemetry: {
@@ -53,6 +56,8 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       isAnimatingMove: boolean;
       preMoveHighlightActive: boolean;
       gameOver: boolean;
+      cameraPos: number[];
+      cameraTarget: number[];
     };
     getBoardStateSummary: () => Array<Array<{ type: string; color: string; r: number; c: number } | null>>;
     getDrawClaimReason: () => 'fiftyMoveRule' | 'threefoldRepetition' | null;
@@ -224,6 +229,9 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       { type: 'king', color: 'b', r: 0, c: 0 }
     ], 'w');
 
+    const cameraHome = api.getState();
+    const expectedCameraPos = [...cameraHome.cameraPos];
+    const expectedCameraTarget = [...cameraHome.cameraTarget];
     const started = api.triggerCheckmateSequence('w', 'b');
     api.stepBy(0.65, 13);
     const beforeFinishState = api.getState();
@@ -231,7 +239,8 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       stateFlag: beforeFinishState.checkmateState.bannerVisible,
       overlayVisible: Boolean(document.getElementById('checkmate-overlay')?.classList.contains('visible'))
     };
-    api.stepBy(1.5, 30);
+    api.stepBy(2.5, 50);
+    api.stepBy(1.3, 26); // allow the cinematic camera pull-back to finish
     const firstState = api.getState();
     const firstBoard = api.getBoardStateSummary();
     const first = {
@@ -239,8 +248,17 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       angle: firstState.checkmateState.kingFallAngleDeg,
       bannerVisible: firstState.checkmateState.bannerVisible,
       overlayVisible: Boolean(document.getElementById('checkmate-overlay')?.classList.contains('visible')),
+      attackerMinSeparation: firstState.checkmateState.attackerMinSeparation,
+      strikeContactTriggered: firstState.checkmateState.strikeContactTriggered,
+      cameraReturnStarted: firstState.checkmateState.cameraReturnStarted,
+      cameraPositionError: Math.hypot(...firstState.cameraPos.map((value, i) => value - expectedCameraPos[i])),
+      cameraTargetError: Math.hypot(...firstState.cameraTarget.map((value, i) => value - expectedCameraTarget[i])),
       kingSquare: firstBoard[7][4],
-      attackerSquare: firstBoard[0][4]
+      attackerSquare: firstBoard[0][4],
+      resultText: document.getElementById('turn-text')?.textContent || '',
+      menuLabel: document.getElementById('btn-menu-toggle')?.getAttribute('aria-label') || '',
+      drawerOpen: Boolean(document.getElementById('side-drawer')?.classList.contains('open')),
+      boardStillVisible: Boolean(document.querySelector('#canvas-container canvas'))
     };
 
     const restarted = api.triggerCheckmateSequence('w', 'b');
@@ -255,7 +273,8 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       attackerSquare: restartBoard[0][4]
     };
 
-    api.stepBy(2.1, 42);
+    api.stepBy(3.2, 64);
+    api.stepBy(1.3, 26);
     const secondState = api.getState();
     const secondBoard = api.getBoardStateSummary();
     const second = {
@@ -272,14 +291,23 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(replay.bannerBeforeFallFinished.stateFlag).toBe(false);
   expect(replay.bannerBeforeFallFinished.overlayVisible).toBe(false);
   expect(replay.first.bannerVisible).toBe(true);
-  expect(replay.first.overlayVisible).toBe(true);
+  expect(replay.first.overlayVisible).toBe(false);
   expect(replay.first.phase).toBe('fallen');
   expect(replay.first.angle).toBeGreaterThan(80);
-  expect(replay.first.attackerSquare).toBeNull();
-  expect(replay.first.kingSquare).toMatchObject({ type: 'rook', color: 'b' });
+  expect(replay.first.attackerSquare).toMatchObject({ type: 'rook', color: 'b' });
+  expect(replay.first.kingSquare).toMatchObject({ type: 'king', color: 'w' });
+  expect(replay.first.strikeContactTriggered).toBe(true);
+  expect(replay.first.cameraReturnStarted).toBe(true);
+  expect(replay.first.cameraPositionError).toBeLessThan(0.18);
+  expect(replay.first.cameraTargetError).toBeLessThan(0.18);
+  expect(replay.first.attackerMinSeparation).toBeGreaterThanOrEqual(0.318);
+  expect(replay.first.resultText).toMatch(/Мат|Checkmate/i);
+  expect(replay.first.menuLabel).toMatch(/меню|menu/i);
+  expect(replay.first.drawerOpen).toBe(false);
+  expect(replay.first.boardStillVisible).toBe(true);
 
   expect(replay.restarted).toBe(true);
-  expect(replay.reset.phase).toBe('stagger');
+  expect(replay.reset.phase).toBe('approach');
   expect(replay.reset.angle).toBe(0);
   expect(replay.reset.bannerVisible).toBe(false);
   expect(replay.reset.overlayVisible).toBe(false);
@@ -288,8 +316,8 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
 
   expect(replay.second.phase).toBe('fallen');
   expect(replay.second.angle).toBeGreaterThan(80);
-  expect(replay.second.attackerSquare).toBeNull();
-  expect(replay.second.kingSquare).toMatchObject({ type: 'rook', color: 'b' });
+  expect(replay.second.attackerSquare).toMatchObject({ type: 'rook', color: 'b' });
+  expect(replay.second.kingSquare).toMatchObject({ type: 'king', color: 'w' });
 
   // Live coordinate input in Chess960 uses king-to-rook-origin UCI encoding.
   const chess960UciCastle = await page.evaluate(() => {
