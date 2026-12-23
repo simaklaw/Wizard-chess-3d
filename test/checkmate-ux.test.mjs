@@ -17,6 +17,7 @@ test('checkmate result stays in the HUD and does not open a blocking overlay', (
   assert.ok(engine.includes("turnText.textContent = resultText"), 'the result must appear in the existing turn/status plate');
   assert.ok(engine.includes("statusPill.classList.add('game-over')"), 'the existing status plate must visibly indicate game over');
   assert.ok(styles.includes('.status-pill.game-over'), 'the game-over status must have dedicated styling');
+  assert.ok(engine.includes("document.getElementById('status-pill')?.classList.remove('game-over')"), 'starting a fresh game must clear the prior result styling');
   assert.ok(styles.includes('.hud-menu-btn {') && styles.includes('background: var(--color-accent);'), 'the menu action must use the accent treatment');
 });
 
