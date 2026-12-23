@@ -13,6 +13,7 @@ import { generateChess960BackRow, chess960StartFen as buildChess960StartFen } fr
 import { toCoreBoard as adapterToCoreBoard, buildCoreState as adapterBuildCoreState, halfmoveClock as adapterHalfmoveClock, drawStatus, drawClaimableIntendedMoves, fenStateToEnginePosition, coreMovesToEngineMoves } from './chess/engineAdapter.js';
 import { createClock, resetClock, addIncrement, stepClock } from './chess/clock.js';
 import { buildPgn } from './chess/pgn.js';
+import { createCheckmateAttackPlan } from './chess/checkmateChoreography.js';
 import { BOARD_STONE_LOOKS } from './boardStoneLooks.js';
 import { compactSnapshot, normalizeSnapshot, normalizeHistorySnapshotAfter, isSquareIndex, KNOWN_DIFFICULTIES } from './chess/snapshot.js';
 
@@ -2130,6 +2131,8 @@ export function initWizardChess() {
       winnerColor: null,
       kingFallAngleDeg: 0,
       phase: 'none',
+      attackerMinSeparation: null,
+      strikeContactTriggered: false,
       replay: null,
       tween: null
     };
@@ -2141,6 +2144,8 @@ export function initWizardChess() {
       checkmateState.winnerColor = null;
       checkmateState.kingFallAngleDeg = 0;
       checkmateState.phase = 'none';
+      checkmateState.attackerMinSeparation = null;
+      checkmateState.strikeContactTriggered = false;
       checkmateState.replay = null;
       checkmateState.tween = null;
       const overlay = document.getElementById('checkmate-overlay');
@@ -5888,33 +5893,27 @@ export function initWizardChess() {
     function spawnKingFallImpact(worldPos, color) {
       spawnArcaneRuneCircle(worldPos);
       spawnArcaneDissolveVFX(worldPos, color);
+      spawnKineticShockwave(worldPos);
       impactFlashLight.position.set(worldPos.x, BOARD_SURFACE_Y + 0.35, worldPos.z);
       impactFlashLight.color.setHex(0xffdf78);
       impactFlashLight.intensity = 7.5;
       wizardChessAudio.playKingToppleThud(worldPos);
     }
 
+    // Checkmate is announced in the persistent turn/status plate, not a
+    // full-screen modal. The board and the main menu control remain visible.
     function showCheckmateBanner(winnerColor, defeatedColor) {
       const t = getTranslations();
-      const overlay = document.getElementById('checkmate-overlay');
-      const crownEl = document.getElementById('checkmate-crown');
-      const titleEl = document.getElementById('checkmate-title');
-      const subEl = document.getElementById('checkmate-subtitle');
-      const replayBtn = document.getElementById('btn-checkmate-replay');
-      const newGameBtn = document.getElementById('btn-checkmate-newgame');
-      const dismissBtn = document.getElementById('btn-checkmate-dismiss');
-
-      if (crownEl) crownEl.textContent = winnerColor === 'w' ? '♔' : '♚';
-      if (titleEl) titleEl.textContent = t.checkmateTitle;
-      if (subEl) {
-        subEl.textContent = winnerColor === 'w' ? t.checkmateWhiteTriumphs : t.checkmateBlackTriumphs;
+      const resultText = winnerColor === 'w' ? t.checkmateWhiteWins : t.checkmateBlackWins;
+      const turnText = document.getElementById('turn-text');
+      const statusPill = turnText ? turnText.closest('.status-pill') : null;
+      if (turnText) {
+        turnText.textContent = resultText;
+        turnText.setAttribute('aria-label', resultText);
       }
-      if (replayBtn) replayBtn.textContent = t.replayKingFall;
-      if (newGameBtn) newGameBtn.textContent = t.btnNewGame;
-      if (dismissBtn) dismissBtn.textContent = t.dismiss;
-      if (overlay) {
-        overlay.classList.add('visible');
-      }
+      if (statusPill) statusPill.classList.add('game-over');
+      const obsoleteOverlay = document.getElementById('checkmate-overlay');
+      if (obsoleteOverlay) obsoleteOverlay.classList.remove('visible');
       checkmateState.bannerVisible = true;
     }
 
@@ -5922,105 +5921,112 @@ export function initWizardChess() {
       const actualWinner = winnerColor || (defeatedColor === 'w' ? 'b' : 'w');
 
       // Restore the exact pre-animation board and transforms before replaying.
-      // The first choreography moves the victor onto the King's square and removes
-      // the King from boardState; without this snapshot a second run cannot find it.
+      // This also restores the checkmating attacker to the square where its
+      // legal move actually ended, before the cinematic strike begins.
       const replayData = checkmateState.replay;
       if (replayData) {
         const priorTweenIndex = activeMoveTweens.indexOf(checkmateState.tween);
         if (priorTweenIndex >= 0) activeMoveTweens.splice(priorTweenIndex, 1);
         checkmateState.tween = null;
-        const saved = replayData;
-        boardState[saved.kingR][saved.kingC] = saved.kingPiece;
-        if (saved.attackerPiece && saved.attackerToR != null && saved.attackerToC != null) {
-          // The attacker starts the replay on the square where its checkmating
-          // move actually landed, not on the move's original source square.
-          boardState[saved.attackerToR][saved.attackerToC] = saved.attackerPiece;
-          saved.attackerPiece.r = saved.attackerToR;
-          saved.attackerPiece.c = saved.attackerToC;
-          saved.attackerPiece.mesh.position.copy(saved.attackerStartPos);
-          saved.attackerPiece.mesh.rotation.set(0, saved.attackerYaw, 0);
-          playPieceClip(saved.attackerPiece, 'Idle', true, 0.12);
+        boardState[replayData.kingR][replayData.kingC] = replayData.kingPiece;
+        if (
+          replayData.attackerPiece &&
+          replayData.attackerToR != null &&
+          replayData.attackerToC != null
+        ) {
+          boardState[replayData.attackerToR][replayData.attackerToC] = replayData.attackerPiece;
+          replayData.attackerPiece.r = replayData.attackerToR;
+          replayData.attackerPiece.c = replayData.attackerToC;
+          replayData.attackerPiece.mesh.position.copy(replayData.attackerStartPos);
+          replayData.attackerPiece.mesh.rotation.set(0, replayData.attackerYaw, 0);
+          playPieceClip(replayData.attackerPiece, 'Idle', true, 0.12);
         }
-        saved.kingPiece.mesh.position.copy(saved.kingHomePos);
-        saved.kingPiece.mesh.rotation.set(0, defeatedColor === 'w' ? Math.PI : 0, 0);
-        saved.kingPiece.mesh.quaternion.identity();
-        if (saved.kingPiece.mixer) saved.kingPiece.mixer.stopAllAction();
-        playPieceClip(saved.kingPiece, 'Idle', true, 0.12);
+        replayData.kingPiece.mesh.position.copy(replayData.kingHomePos);
+        replayData.kingPiece.mesh.rotation.set(0, defeatedColor === 'w' ? Math.PI : 0, 0);
+        replayData.kingPiece.mesh.quaternion.identity();
+        if (replayData.kingPiece.mixer) replayData.kingPiece.mixer.stopAllAction();
+        playPieceClip(replayData.kingPiece, 'Idle', true, 0.12);
         clearSquareHighlights();
       }
 
-      // Find the defeated King on the board
       let kingPiece = null;
       let kingR = -1;
       let kingC = -1;
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
-          const p = boardState[r][c];
-          if (p && p.type === 'king' && p.color === defeatedColor) {
-            kingPiece = p;
+          const candidate = boardState[r][c];
+          if (candidate && candidate.type === 'king' && candidate.color === defeatedColor) {
+            kingPiece = candidate;
             kingR = r;
             kingC = c;
             break;
           }
         }
+        if (kingPiece) break;
       }
 
-      // A replay starts a fresh cinematic beat: the previous proclamation
-      // must not cover the new fall, and the banner flag must match the DOM.
-      const checkmateOverlay = document.getElementById('checkmate-overlay');
-      if (checkmateOverlay) checkmateOverlay.classList.remove('visible');
-      checkmateState.bannerVisible = false;
+      const obsoleteOverlay = document.getElementById('checkmate-overlay');
+      if (obsoleteOverlay) obsoleteOverlay.classList.remove('visible');
+      const statusPill = document.getElementById('turn-text')?.closest('.status-pill');
+      if (statusPill) statusPill.classList.remove('game-over');
       checkmateState.active = true;
+      checkmateState.bannerVisible = false;
       checkmateState.defeatedColor = defeatedColor;
       checkmateState.winnerColor = actualWinner;
       checkmateState.kingFallAngleDeg = 0;
-      checkmateState.phase = 'stagger';
+      checkmateState.phase = 'approach';
+      checkmateState.attackerMinSeparation = null;
+      checkmateState.strikeContactTriggered = false;
 
       if (!kingPiece || !kingPiece.mesh) {
+        checkmateState.phase = 'fallen';
         showCheckmateBanner(actualWinner, defeatedColor);
         return false;
       }
 
-      // Find the checkmating victor piece so the King falls away and the victor strides in to occupy his square
+      // Find the piece that delivered the mating move. It stops outside the
+      // King's stone pedestal and uses its baked Attack clip for the impact.
       let attackerPiece = null;
       let attackerStartPos = null;
       if (replayData) {
         attackerPiece = replayData.attackerPiece;
-        attackerStartPos = replayData.attackerStartPos ? replayData.attackerStartPos.clone() : null;
+        attackerStartPos = replayData.attackerStartPos
+          ? replayData.attackerStartPos.clone()
+          : null;
       } else if (moveHistory.length > 0) {
-        const lastMv = moveHistory[moveHistory.length - 1].move;
-        if (lastMv) {
-          attackerPiece = boardState[lastMv.toR]?.[lastMv.toC];
-          if (attackerPiece && attackerPiece.mesh) {
-            attackerStartPos = attackerPiece.mesh.position.clone();
-          }
+        const lastMove = moveHistory[moveHistory.length - 1].move;
+        if (lastMove) {
+          attackerPiece = boardState[lastMove.toR]?.[lastMove.toC];
+          if (attackerPiece?.mesh) attackerStartPos = attackerPiece.mesh.position.clone();
         }
       }
       if (!attackerPiece) {
-        for (let r = 0; r < 8; r++) {
+        for (let r = 0; r < 8 && !attackerPiece; r++) {
           for (let c = 0; c < 8; c++) {
-            const p = boardState[r][c];
-            if (p && p.color === actualWinner && p.mesh) {
+            const candidate = boardState[r][c];
+            if (candidate && candidate.color === actualWinner && candidate.mesh) {
               const moves = getPseudoMovesForPiece(r, c, boardState);
-              if (moves.some((m) => m.r === kingR && m.c === kingC)) {
-                attackerPiece = p;
-                attackerStartPos = p.mesh.position.clone();
+              if (moves.some((move) => move.r === kingR && move.c === kingC)) {
+                attackerPiece = candidate;
+                attackerStartPos = candidate.mesh.position.clone();
                 break;
               }
             }
           }
-          if (attackerPiece) break;
         }
       }
-      if (!attackerStartPos && attackerPiece && attackerPiece.mesh) {
+      if (!attackerStartPos && attackerPiece?.mesh) {
         attackerStartPos = attackerPiece.mesh.position.clone();
       }
 
       const homePos = boardToWorld(kingR, kingC);
+      const attackerToR = replayData
+        ? replayData.attackerToR
+        : (moveHistory[moveHistory.length - 1]?.move?.toR ?? attackerPiece?.r ?? null);
+      const attackerToC = replayData
+        ? replayData.attackerToC
+        : (moveHistory[moveHistory.length - 1]?.move?.toC ?? attackerPiece?.c ?? null);
       if (!replayData) {
-        const lastMove = moveHistory[moveHistory.length - 1]?.move || null;
-        const attackerToR = lastMove ? lastMove.toR : (attackerPiece ? attackerPiece.r : null);
-        const attackerToC = lastMove ? lastMove.toC : (attackerPiece ? attackerPiece.c : null);
         checkmateState.replay = {
           kingPiece,
           kingR,
@@ -6033,46 +6039,52 @@ export function initWizardChess() {
           attackerYaw: attackerPiece?.mesh?.rotation.y || 0
         };
       }
-      const forwardDirZ = defeatedColor === 'b' ? 1 : -1;
 
-      // Evaluate 16 candidate fall directions around the King to pick the clearest open path on the board
+      const attackPlan = attackerPiece && attackerStartPos
+        ? createCheckmateAttackPlan(homePos, attackerStartPos, 0.36)
+        : null;
+      const attackerStandOffPos = attackPlan
+        ? new THREE.Vector3(attackPlan.standoff.x, BOARD_SURFACE_Y, attackPlan.standoff.z)
+        : (attackerStartPos ? attackerStartPos.clone() : null);
+      const approachDistance = attackPlan
+        ? Math.max(0, attackPlan.initialDistance - attackPlan.standoffDistance)
+        : 0;
+      const approachDuration = attackPlan
+        ? Math.min(0.72, Math.max(0.18, approachDistance / 2.2))
+        : 0;
+      const attackProfile = ATTACK_SYNC_PROFILES[attackerPiece?.type] || ATTACK_SYNC_PROFILES.queen;
+      const contactElapsed = approachDuration + attackProfile.contactClip / attackProfile.timeScale;
+      const attackFinishElapsed = approachDuration + attackProfile.blowClip / attackProfile.timeScale + 0.12;
+
+      // Choose a safe fall direction away from the striker and into the clearest
+      // nearby board space. The king pivots around its pedestal rim.
+      const forwardDirZ = defeatedColor === 'b' ? 1 : -1;
       let bestDirX = 0.24;
       let bestDirZ = forwardDirZ * 0.97;
       let bestScore = -Infinity;
-
       const awayFromAttacker = attackerStartPos
         ? new THREE.Vector2(homePos.x - attackerStartPos.x, homePos.z - attackerStartPos.z).normalize()
         : new THREE.Vector2(0.25, forwardDirZ).normalize();
 
       for (let i = 0; i < 16; i++) {
-        const ang = (i / 16) * Math.PI * 2;
-        const dx = Math.cos(ang);
-        const dz = Math.sin(ang);
-
-        // Check where the King's crown (0.50m from base) lands in board coordinates
+        const angle = (i / 16) * Math.PI * 2;
+        const dx = Math.cos(angle);
+        const dz = Math.sin(angle);
         const tipWorldX = homePos.x + dx * 0.44;
         const tipWorldZ = homePos.z + dz * 0.44;
         const tipC = Math.round(tipWorldX / BOARD_SQ_SIZE + 3.5);
         const tipR = Math.round(tipWorldZ / BOARD_SQ_SIZE + 3.5);
-
         let score = 0;
-        // Prefer staying inside the 8x8 board surface
         if (tipR >= 0 && tipR < 8 && tipC >= 0 && tipC < 8) {
           score += 40;
-          const occ = boardState[tipR]?.[tipC];
-          if (!occ) {
-            score += 65; // Open square for the fallen King's body & crown!
-          } else if (occ !== kingPiece) {
-            score -= 50;
-          }
+          const occupant = boardState[tipR]?.[tipC];
+          if (!occupant) score += 65;
+          else if (occupant !== kingPiece && occupant !== attackerPiece) score -= 50;
         } else {
           score -= 35;
         }
-
-        // Prefer falling away from the attacker's blow or forward-diagonally toward the center
         score += (dx * awayFromAttacker.x + dz * awayFromAttacker.y) * 18;
         score += dz * forwardDirZ * 14;
-
         if (score > bestScore) {
           bestScore = score;
           bestDirX = dx;
@@ -6080,48 +6092,47 @@ export function initWizardChess() {
         }
       }
 
-      const fallLen = Math.hypot(bestDirX, bestDirZ) || 1;
-      const fallDirX = bestDirX / fallLen;
-      const fallDirZ = bestDirZ / fallLen;
+      const fallLength = Math.hypot(bestDirX, bestDirZ) || 1;
+      const fallDirX = bestDirX / fallLength;
+      const fallDirZ = bestDirZ / fallLength;
 
-      // Highlight the defeated King's square with a crimson-and-gold Checkmate ring
       clearSquareHighlights();
       const outerRingGeo = new THREE.RingGeometry(0.135, 0.175, 36);
       outerRingGeo.rotateX(-Math.PI / 2);
-      const outerRingMat = new THREE.MeshBasicMaterial({ color: 0xe63946, side: THREE.DoubleSide });
-      const outerRing = new THREE.Mesh(outerRingGeo, outerRingMat);
+      const outerRing = new THREE.Mesh(
+        outerRingGeo,
+        new THREE.MeshBasicMaterial({ color: 0xe63946, side: THREE.DoubleSide })
+      );
       outerRing.position.set(homePos.x, BOARD_SURFACE_Y + 0.012, homePos.z);
       squareHighlightsGroup.add(outerRing);
 
       const innerRingGeo = new THREE.RingGeometry(0.10, 0.125, 36);
       innerRingGeo.rotateX(-Math.PI / 2);
-      const innerRingMat = new THREE.MeshBasicMaterial({ color: 0xf5d76e, side: THREE.DoubleSide });
-      const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
+      const innerRing = new THREE.Mesh(
+        innerRingGeo,
+        new THREE.MeshBasicMaterial({ color: 0xf5d76e, side: THREE.DoubleSide })
+      );
       innerRing.position.set(homePos.x, BOARD_SURFACE_Y + 0.014, homePos.z);
       squareHighlightsGroup.add(innerRing);
 
-      // Freeze the King's idle mixer permanently so its stone statue remains rigid and motionless
-      if (kingPiece.currentAction) {
-        kingPiece.currentAction.paused = true;
-      }
-
-      // Face the King toward the checkmating attacker (or forward) before toppling
+      if (kingPiece.currentAction) kingPiece.currentAction.paused = true;
       const baseYaw = attackerStartPos
         ? Math.atan2(attackerStartPos.x - homePos.x, attackerStartPos.z - homePos.z)
         : (defeatedColor === 'w' ? Math.PI : 0);
-      const qBaseFacing = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), baseYaw);
-      // Right-handed horizontal axis perpendicular to fallDir so +angle pitches the King's crown toward (fallDirX, 0, fallDirZ)
+      const qBaseFacing = new THREE.Quaternion().setFromAxisAngle(
+        new THREE.Vector3(0, 1, 0),
+        baseYaw
+      );
       const tiltAxis = new THREE.Vector3(fallDirZ, 0, -fallDirX).normalize();
       const qTilt = new THREE.Quaternion();
 
-      // Dynamic cinematic zoom framing the falling King and the triumphant victor piece
       if (heldCameraKeys.size === 0) {
-        const duelMidX = attackerStartPos ? (homePos.x + attackerStartPos.x) * 0.5 : homePos.x;
-        const duelMidZ = attackerStartPos ? (homePos.z + attackerStartPos.z) * 0.5 : homePos.z;
+        const midX = attackerStartPos ? (homePos.x + attackerStartPos.x) * 0.5 : homePos.x;
+        const midZ = attackerStartPos ? (homePos.z + attackerStartPos.z) * 0.5 : homePos.z;
         const duelFocus = new THREE.Vector3(
-          (homePos.x + duelMidX) * 0.5,
+          (homePos.x + midX) * 0.5,
           BOARD_SURFACE_Y + 0.22,
-          (homePos.z + duelMidZ) * 0.5
+          (homePos.z + midZ) * 0.5
         );
         const camSideX = homePos.x >= 0 ? -0.85 : 0.85;
         const camSideZ = homePos.z + forwardDirZ * 0.95;
@@ -6132,25 +6143,25 @@ export function initWizardChess() {
         );
       }
 
-      const RIM_RADIUS = 0.135;    // Pedestal bottom rim radius so the lower edge stays grounded on the board
-      const MAX_FALL_RAD = 1.50;   // 86 degrees: King lies fallen on its side across the board tiles
+      const RIM_RADIUS = 0.135;
+      const MAX_FALL_RAD = 1.50;
       const tStagger = 0.36;
       const tImpact = 1.12;
-      const tTotal = 1.82;
-
+      const tFallTotal = 1.82;
+      const tRetreat = attackFinishElapsed;
+      const tRetreatDuration = 0.42;
       let elapsed = 0;
-      let impactTriggered = false;
-      let bannerShown = false;
+      let attackAnimStarted = false;
+      let strikeTriggered = false;
+      let fallImpactTriggered = false;
 
       function applyKingTopplePose(thetaRad, shudderRoll = 0) {
         const clampedTheta = Math.max(-0.15, Math.min(1.55, thetaRad));
         checkmateState.kingFallAngleDeg = Number(((clampedTheta * 180) / Math.PI).toFixed(1));
-
         const px = homePos.x + fallDirX * RIM_RADIUS * (1 - Math.cos(clampedTheta));
         const py = BOARD_SURFACE_Y + RIM_RADIUS * Math.sin(Math.max(0, clampedTheta));
         const pz = homePos.z + fallDirZ * RIM_RADIUS * (1 - Math.cos(clampedTheta));
         kingPiece.mesh.position.set(px, py, pz);
-
         qTilt.setFromAxisAngle(tiltAxis, clampedTheta);
         if (Math.abs(shudderRoll) > 1e-4) {
           const qShudder = new THREE.Quaternion().setFromAxisAngle(
@@ -6166,29 +6177,91 @@ export function initWizardChess() {
         if (!checkmateState.active || !kingPiece.mesh) return true;
         elapsed += dt;
 
-        // Keep the proclamation hidden throughout the stagger, fall, impact,
-        // and restitution. It is revealed only after the King is fully down.
+        // Beat 1: attacker closes the last safe distance and faces the king.
+        if (attackerPiece?.mesh && attackerStartPos && attackerStandOffPos && attackPlan) {
+          const uApproach = Math.min(1, elapsed / Math.max(0.001, approachDuration));
+          const approachEase = easeInOutCubic(uApproach);
+          attackerPiece.mesh.position.lerpVectors(attackerStartPos, attackerStandOffPos, approachEase);
+          attackerPiece.mesh.rotation.y = Math.atan2(attackPlan.direction.x, attackPlan.direction.z);
+          if (elapsed < approachDuration) {
+            checkmateState.phase = 'approach';
+            if (attackerPiece.currentAction !== attackerPiece.actions?.['Move']) {
+              playPieceClip(attackerPiece, 'Move', true, 0.12);
+            }
+          } else if (!attackAnimStarted) {
+            attackAnimStarted = true;
+            checkmateState.phase = 'windup';
+            playPieceClip(attackerPiece, 'Attack', false, 0.10);
+          }
 
-        // Defeated King toppling trajectory
-        if (elapsed <= tStagger) {
-          // Phase 1: Royal Stagger & Tremor as the checkmate blow echoes through the King statue
+          if (elapsed >= tRetreat) {
+            const uRetreat = Math.min(1, (elapsed - tRetreat) / tRetreatDuration);
+            attackerPiece.mesh.position.lerpVectors(
+              attackerStandOffPos,
+              attackerStartPos,
+              easeInOutCubic(uRetreat)
+            );
+            if (uRetreat >= 1) {
+              attackerPiece.mesh.position.copy(attackerStartPos);
+              attackerPiece.mesh.rotation.y = checkmateState.replay?.attackerYaw || 0;
+              if (attackerPiece.currentAction !== attackerPiece.actions?.['Idle']) {
+                playPieceClip(attackerPiece, 'Idle', true, 0.16);
+              }
+            }
+          }
+
+          const attackerGap = Math.hypot(
+            attackerPiece.mesh.position.x - kingPiece.mesh.position.x,
+            attackerPiece.mesh.position.z - kingPiece.mesh.position.z
+          );
+          checkmateState.attackerMinSeparation = Math.min(
+            checkmateState.attackerMinSeparation ?? Infinity,
+            attackerGap
+          );
+        }
+
+        // Beat 2: the actual rigged strike lands first. Only then does the king
+        // react, stagger, and topple away from the attacker.
+        if (!strikeTriggered && elapsed >= contactElapsed) {
+          strikeTriggered = true;
+          checkmateState.strikeContactTriggered = true;
+          const strikePoint = new THREE.Vector3(
+            (homePos.x + (attackerStandOffPos?.x ?? homePos.x)) * 0.5,
+            BOARD_SURFACE_Y + 0.30,
+            (homePos.z + (attackerStandOffPos?.z ?? homePos.z)) * 0.5
+          );
+          impactFlashLight.position.copy(strikePoint);
+          impactFlashLight.color.setHex(0xffd36b);
+          impactFlashLight.intensity = 9.5;
+          spawnContactSparks(strikePoint, fallDirX, fallDirZ);
+          spawnKineticShockwave(homePos);
+          if (attackerPiece?.mesh) {
+            wizardChessAudio.playHeavyStoneImpact(strikePoint);
+          }
+          if (kingPiece.mixer) kingPiece.mixer.update(0.016);
+        }
+
+        const fallElapsed = elapsed - contactElapsed;
+        if (fallElapsed < 0) {
+          checkmateState.phase = attackAnimStarted ? 'windup' : 'approach';
+          kingPiece.mesh.position.copy(homePos);
+          kingPiece.mesh.quaternion.copy(qBaseFacing);
+        } else if (fallElapsed <= tStagger) {
           checkmateState.phase = 'stagger';
-          const u = elapsed / tStagger;
+          const u = fallElapsed / tStagger;
           const shudder = Math.sin(u * Math.PI * 6) * 0.065 * (1 - u * 0.3);
           const initialLean = u * u * 0.12;
           applyKingTopplePose(initialLean, shudder);
-        } else if (elapsed <= tImpact) {
-          // Phase 2: Accelerating Gravity Topple around the stone pedestal rim (0.12 rad -> 1.50 rad = 86 deg)
+        } else if (fallElapsed <= tImpact) {
           checkmateState.phase = 'topple';
-          const u = Math.min(1, (elapsed - tStagger) / (tImpact - tStagger));
-          const gravCurve = Math.pow(u, 2.25);
-          const theta = 0.12 + (MAX_FALL_RAD - 0.12) * gravCurve;
+          const u = Math.min(1, (fallElapsed - tStagger) / (tImpact - tStagger));
+          const gravityCurve = Math.pow(u, 2.25);
+          const theta = 0.12 + (MAX_FALL_RAD - 0.12) * gravityCurve;
           applyKingTopplePose(theta, 0);
         } else {
-          // Phase 3: Heavy Stone Impact, Crown Shard Burst & Damped Restitution Bounce
           checkmateState.phase = 'impact';
-          if (!impactTriggered) {
-            impactTriggered = true;
+          if (!fallImpactTriggered) {
+            fallImpactTriggered = true;
             const crownImpactPos = new THREE.Vector3(
               homePos.x + fallDirX * 0.45,
               BOARD_SURFACE_Y,
@@ -6196,79 +6269,41 @@ export function initWizardChess() {
             );
             spawnKingFallImpact(crownImpactPos, defeatedColor);
           }
-
-          const uBounce = Math.min(1, (elapsed - tImpact) / (tTotal - tImpact));
-          const bounceAmp = 0.13 * Math.pow(1 - uBounce, 1.85);
-          const theta = MAX_FALL_RAD - Math.abs(Math.sin(uBounce * Math.PI * 2.0)) * bounceAmp;
+          const uBounce = Math.min(1, (fallElapsed - tImpact) / (tFallTotal - tImpact));
+          const bounceAmplitude = 0.13 * Math.pow(1 - uBounce, 1.85);
+          const theta = MAX_FALL_RAD - Math.abs(Math.sin(uBounce * Math.PI * 2.0)) * bounceAmplitude;
           applyKingTopplePose(theta, 0);
 
-          // Subtle damped camera tremor when the heavy stone King crashes onto the altar board
-          if (elapsed <= tImpact + 0.28) {
-            const sProg = (elapsed - tImpact) / 0.28;
-            const decay = (1 - sProg) * (1 - sProg);
-            camera.position.y += Math.cos(sProg * Math.PI * 8) * 0.022 * decay;
+          if (fallElapsed <= tImpact + 0.28) {
+            const shakeProgress = (fallElapsed - tImpact) / 0.28;
+            const decay = (1 - shakeProgress) * (1 - shakeProgress);
+            camera.position.y += Math.cos(shakeProgress * Math.PI * 8) * 0.022 * decay;
           }
         }
 
-        // Victorious piece marches decisively to occupy the fallen King's square!
-        if (attackerPiece && attackerPiece.mesh && attackerStartPos) {
-          const marchStart = 0.50;
-          const marchDuration = 1.15;
-          const marchElapsed = Math.max(0, elapsed - marchStart);
-          const uMarch = Math.min(1, marchElapsed / marchDuration);
-          const easeMarch = easeInOutCubic(uMarch);
-
-          const dX = homePos.x - attackerStartPos.x;
-          const dZ = homePos.z - attackerStartPos.z;
-          const marchDist = Math.hypot(dX, dZ);
-
-          if (marchDist > 0.02) {
-            attackerPiece.mesh.position.lerpVectors(attackerStartPos, homePos, easeMarch);
-            if (uMarch < 0.98) {
-              attackerPiece.mesh.rotation.y = Math.atan2(dX, dZ);
-              if (attackerPiece.currentAction !== attackerPiece.actions['Move']) {
-                playPieceClip(attackerPiece, 'Move', true, 0.10);
-              }
-            } else {
-              // Occupies King's throne tile in triumph!
-              attackerPiece.mesh.position.copy(homePos);
-              attackerPiece.mesh.rotation.y = actualWinner === 'w' ? Math.PI : 0;
-              playPieceClip(attackerPiece, 'Idle', true, 0.18);
-            }
-          }
-        }
-
-        if (elapsed >= tTotal) {
+        if (elapsed >= tFallTotal + contactElapsed) {
           applyKingTopplePose(MAX_FALL_RAD, 0);
           checkmateState.phase = 'fallen';
-          // Ensure King mixer is completely stopped so the fallen statue lies permanently motionless
-          if (kingPiece.mixer) {
-            kingPiece.mixer.stopAllAction();
-          }
-          if (attackerPiece && attackerPiece.mesh) {
-            // Transfer the logical piece from its actual post-move square to the
-            // King's square. Leaving both entries populated duplicates one piece
-            // in boardState and breaks the next replay / move generation.
-            const replay = checkmateState.replay;
+          if (kingPiece.mixer) kingPiece.mixer.stopAllAction();
+
+          const replay = checkmateState.replay;
+          if (replay) {
             if (
-              replay &&
+              replay.attackerPiece &&
               replay.attackerToR != null &&
               replay.attackerToC != null &&
-              (replay.attackerToR !== kingR || replay.attackerToC !== kingC) &&
-              boardState[replay.attackerToR][replay.attackerToC] === attackerPiece
+              boardState[replay.attackerToR]?.[replay.attackerToC] === replay.attackerPiece
             ) {
-              boardState[replay.attackerToR][replay.attackerToC] = null;
+              replay.attackerPiece.mesh.position.copy(replay.attackerStartPos);
+              replay.attackerPiece.mesh.rotation.y = replay.attackerYaw;
+              replay.attackerPiece.r = replay.attackerToR;
+              replay.attackerPiece.c = replay.attackerToC;
             }
-            attackerPiece.mesh.position.copy(homePos);
-            attackerPiece.mesh.rotation.y = actualWinner === 'w' ? Math.PI : 0;
-            attackerPiece.r = kingR;
-            attackerPiece.c = kingC;
-            boardState[kingR][kingC] = attackerPiece;
+            // The defeated king is detached only for its toppled display.
+            // The checkmating attacker remains on its real destination square.
+            if (boardState[kingR][kingC] === kingPiece) boardState[kingR][kingC] = null;
           }
-          if (!bannerShown) {
-            bannerShown = true;
-            showCheckmateBanner(actualWinner, defeatedColor);
-          }
+          showCheckmateBanner(actualWinner, defeatedColor);
           return true;
         }
         return false;
