@@ -6152,6 +6152,8 @@ export function initWizardChess() {
       const tRetreatDuration = 0.42;
       let elapsed = 0;
       let attackAnimStarted = false;
+      let attackerMoveStarted = false;
+      let attackerIdleStarted = false;
       let strikeTriggered = false;
       let fallImpactTriggered = false;
 
@@ -6185,7 +6187,8 @@ export function initWizardChess() {
           attackerPiece.mesh.rotation.y = Math.atan2(attackPlan.direction.x, attackPlan.direction.z);
           if (elapsed < approachDuration) {
             checkmateState.phase = 'approach';
-            if (attackerPiece.currentAction !== attackerPiece.actions?.['Move']) {
+            if (!attackerMoveStarted) {
+              attackerMoveStarted = true;
               playPieceClip(attackerPiece, 'Move', true, 0.12);
             }
           } else if (!attackAnimStarted) {
@@ -6204,7 +6207,8 @@ export function initWizardChess() {
             if (uRetreat >= 1) {
               attackerPiece.mesh.position.copy(attackerStartPos);
               attackerPiece.mesh.rotation.y = checkmateState.replay?.attackerYaw || 0;
-              if (attackerPiece.currentAction !== attackerPiece.actions?.['Idle']) {
+              if (!attackerIdleStarted) {
+                attackerIdleStarted = true;
                 playPieceClip(attackerPiece, 'Idle', true, 0.16);
               }
             }
