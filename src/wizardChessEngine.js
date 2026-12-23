@@ -4628,7 +4628,9 @@ export function initWizardChess() {
           // of intersecting its path, then returns to the destination square.
           // A shallow exponent makes the side-step clear early and keeps the
           // two stone pedestals separated throughout Chess960 swaps as well.
-          const outwardArc = Math.pow(Math.max(0, archSin), 0.55);
+          const outwardIn = easeInOutCubic(Math.min(1, u / 0.28));
+          const outwardOut = easeInOutCubic(Math.min(1, (1 - u) / 0.25));
+          const outwardArc = Math.min(outwardIn, outwardOut);
           bz += castleOuterSign * 0.36 * outwardArc;
           piece.mesh.rotation.x = castleOuterSign * 0.12 * archSin;
         }
