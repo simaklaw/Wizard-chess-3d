@@ -2115,11 +2115,6 @@ export function initWizardChess() {
           boardState[r][c] = null;
         }
       }
-      // A fallen king is intentionally no longer in boardState; still release its
-      // detached scene object and per-piece material when a new game starts.
-      if (typeof checkmateState !== 'undefined' && checkmateState.replay) {
-        removePiece(checkmateState.replay.kingPiece);
-      }
       activeMixers.length = 0;
       clearAllArcaneEffects();
     }
@@ -6311,9 +6306,9 @@ export function initWizardChess() {
               replay.attackerPiece.r = replay.attackerToR;
               replay.attackerPiece.c = replay.attackerToC;
             }
-            // The defeated king is detached only for its toppled display.
-            // The checkmating attacker remains on its real destination square.
-            if (boardState[kingR][kingC] === kingPiece) boardState[kingR][kingC] = null;
+            // Keep both kings and the attacking piece on their real board
+            // squares. Only the defeated king's mesh pose changes, so FEN,
+            // snapshots, undo and replay continue to describe a valid position.
           }
           showCheckmateBanner(actualWinner, defeatedColor);
           return true;
