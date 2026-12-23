@@ -285,7 +285,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(replay.first.attackerMinSeparation).toBeGreaterThanOrEqual(0.318);
 
   expect(replay.restarted).toBe(true);
-  expect(replay.reset.phase).toBe('stagger');
+  expect(replay.reset.phase).toBe('approach');
   expect(replay.reset.angle).toBe(0);
   expect(replay.reset.bannerVisible).toBe(false);
   expect(replay.reset.overlayVisible).toBe(false);
