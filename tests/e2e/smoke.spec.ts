@@ -244,7 +244,10 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       attackerMinSeparation: firstState.checkmateState.attackerMinSeparation,
       strikeContactTriggered: firstState.checkmateState.strikeContactTriggered,
       kingSquare: firstBoard[7][4],
-      attackerSquare: firstBoard[0][4]
+      attackerSquare: firstBoard[0][4],
+      resultText: document.getElementById('turn-text')?.textContent || '',
+      menuLabel: document.getElementById('btn-menu-toggle')?.getAttribute('aria-label') || '',
+      boardStillVisible: Boolean(document.querySelector('#canvas-container canvas'))
     };
 
     const restarted = api.triggerCheckmateSequence('w', 'b');
@@ -283,6 +286,9 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(replay.first.kingSquare).toBeNull();
   expect(replay.first.strikeContactTriggered).toBe(true);
   expect(replay.first.attackerMinSeparation).toBeGreaterThanOrEqual(0.318);
+  expect(replay.first.resultText).toMatch(/Мат|Checkmate/i);
+  expect(replay.first.menuLabel).toMatch(/меню|menu/i);
+  expect(replay.first.boardStillVisible).toBe(true);
 
   expect(replay.restarted).toBe(true);
   expect(replay.reset.phase).toBe('approach');
