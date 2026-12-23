@@ -1150,9 +1150,17 @@ export function initWizardChess() {
       const lightTex = new THREE.CanvasTexture(lightCanvas);
       const darkTex = new THREE.CanvasTexture(darkCanvas);
       const normalTex = new THREE.CanvasTexture(normalCanvas);
-      lightTex.wrapS = lightTex.wrapT = THREE.RepeatWrapping;
-      darkTex.wrapS = darkTex.wrapT = THREE.RepeatWrapping;
-      normalTex.wrapS = normalTex.wrapT = THREE.RepeatWrapping;
+
+      // Albedo canvas maps use sRGB colour data; the normal map stays linear.
+      // Mild anisotropic filtering keeps the engraved stone detail crisp at
+      // grazing camera angles without forcing the device's maximum GPU cost.
+      lightTex.colorSpace = THREE.SRGBColorSpace;
+      darkTex.colorSpace = THREE.SRGBColorSpace;
+      const boardAnisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      for (const texture of [lightTex, darkTex, normalTex]) {
+        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+        texture.anisotropy = boardAnisotropy;
+      }
 
       const cacheObj = { lightTex, darkTex, normalTex };
       proceduralBoardTextureCache[presetKey] = cacheObj;
