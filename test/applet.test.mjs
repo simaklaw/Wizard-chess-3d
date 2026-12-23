@@ -105,7 +105,11 @@ test('Wizard Chess piece-specific capture styles, audio synthesizers, and checkm
   assert.ok(engineJs.includes("playPieceClip(attackerPiece, 'Attack', false, 0.10)"), 'Missing baked attacker strike animation');
   assert.ok(engineJs.includes('checkmateState.strikeContactTriggered = true'), 'Missing contact-synchronized King reaction');
   assert.ok(engineJs.includes('checkmateState.attackerMinSeparation = Math.min('), 'Missing attacker/King clearance telemetry');
-  assert.ok(engineJs.includes('boardState[kingR][kingC] = null'), 'The fallen King must detach visually without replacing the striker on its square');
+  const checkmateFinishStart = engineJs.indexOf('if (elapsed >= tFallTotal + contactElapsed)');
+  const checkmateFinishEnd = engineJs.indexOf('showCheckmateBanner(actualWinner, defeatedColor);', checkmateFinishStart);
+  const checkmateFinish = engineJs.slice(checkmateFinishStart, checkmateFinishEnd);
+  assert.ok(checkmateFinishStart >= 0 && checkmateFinishEnd > checkmateFinishStart, 'checkmate fall completion must be present');
+  assert.ok(!checkmateFinish.includes('boardState[kingR][kingC] = null'), 'The toppled King must remain on its real board square');
 });
 
 test('Capture attack phase in stepMove declares atkClipTime and handles all piece types', () => {
