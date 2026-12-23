@@ -22,6 +22,11 @@ test('checkmate result stays in the HUD and does not open a blocking overlay', (
   assert.ok(engine.includes('clearAllPieces();\n        clearCheckmateSequence();\n        clearSquareHighlights();'), 'scenario resets must remove the board models before clearing replay state');
   assert.ok(styles.includes('.hud-menu-btn {') && styles.includes('background: var(--color-accent);'), 'the menu action must use the accent treatment');
   assert.ok(styles.includes('.hud-menu-btn.active'), 'the highlighted menu action must remain legible while its drawer is open');
+  assert.ok(engine.includes("orbitControls.addEventListener('start'"), 'pointer and touch camera input must be detected');
+  assert.ok(engine.includes('if (!automatic) cameraInteractionVersion += 1'), 'manual camera presets must be recorded as user intent');
+  assert.ok(engine.includes('activeCamTransition = null;\n    });'), 'direct camera interaction must take control away from automatic transitions');
+  assert.ok(engine.includes('heldCameraKeys.size === 0 &&\n              cameraInteractionVersion === replay.cameraInteractionVersion'), 'the return transition must be skipped when the player changed the camera');
+  assert.ok(engine.includes('smoothCameraTo(replay.cameraHomePosition, replay.cameraHomeTarget, 1.2, true)'), 'the checkmate camera must smoothly return to the saved board view');
 });
 
 test('procedural chessboard textures render above the old 256px maps', () => {
