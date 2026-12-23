@@ -5918,7 +5918,6 @@ export function initWizardChess() {
       const statusPill = turnText ? turnText.closest('.status-pill') : null;
       if (turnText) {
         turnText.textContent = resultText;
-        turnText.setAttribute('aria-label', resultText);
       }
       if (statusPill) statusPill.classList.add('game-over');
       const obsoleteOverlay = document.getElementById('checkmate-overlay');
