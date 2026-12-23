@@ -308,7 +308,8 @@ select {
   box-shadow: 0 3px 14px rgba(0, 0, 0, 0.24);
 }
 
-.hud-menu-btn:hover {
+.hud-menu-btn:hover,
+.hud-menu-btn.active {
   border-color: var(--color-ink);
   background: var(--color-accent);
   color: var(--color-accent-ink);
