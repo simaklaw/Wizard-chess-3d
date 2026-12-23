@@ -1930,7 +1930,12 @@ export function initWizardChess() {
     };
     window.__wizardChessTelemetry = cameraTelemetry;
 
-    let activeCamTransition = null; // { startPos, endPos, startTarget, endTarget, elapsed, duration }
+    let activeCamTransition = null; // { startPos, endPos, startTarget, endTarget, elapsed, duration, automatic }
+    let cameraInteractionVersion = 0;
+    orbitControls.addEventListener('start', () => {
+      cameraInteractionVersion += 1;
+      activeCamTransition = null;
+    });
 
     function flushOrbitControlsDamping() {
       const wasDamping = orbitControls.enableDamping;
@@ -1941,7 +1946,8 @@ export function initWizardChess() {
       orbitControls.enableDamping = wasDamping;
     }
 
-    function smoothCameraTo(targetPos, targetLookAt, duration = 0.75) {
+    function smoothCameraTo(targetPos, targetLookAt, duration = 0.75, automatic = false) {
+      if (!automatic) cameraInteractionVersion += 1;
       flushOrbitControlsDamping();
       const clampedPos = targetPos.clone();
       const clampedLook = targetLookAt.clone();
@@ -1952,7 +1958,8 @@ export function initWizardChess() {
         startTarget: orbitControls.target.clone(),
         endTarget: clampedLook,
         elapsed: 0,
-        duration: Math.max(0.05, duration)
+        duration: Math.max(0.05, duration),
+        automatic: Boolean(automatic)
       };
     }
 
@@ -2136,6 +2143,7 @@ export function initWizardChess() {
       phase: 'none',
       attackerMinSeparation: null,
       strikeContactTriggered: false,
+      cameraReturnStarted: false,
       replay: null,
       tween: null
     };
@@ -2149,6 +2157,7 @@ export function initWizardChess() {
       checkmateState.phase = 'none';
       checkmateState.attackerMinSeparation = null;
       checkmateState.strikeContactTriggered = false;
+      checkmateState.cameraReturnStarted = false;
       checkmateState.replay = null;
       checkmateState.tween = null;
       const overlay = document.getElementById('checkmate-overlay');
@@ -5871,6 +5880,7 @@ export function initWizardChess() {
 
       if (CAM_MOVE_KEY_CODES.has(e.code)) {
         e.preventDefault();
+        if (!heldCameraKeys.has(e.code)) cameraInteractionVersion += 1;
         heldCameraKeys.add(e.code);
         return;
       }
@@ -5927,6 +5937,27 @@ export function initWizardChess() {
       // This also restores the checkmating attacker to the square where its
       // legal move actually ended, before the cinematic strike begins.
       const replayData = checkmateState.replay;
+      const userCameraTransition = activeCamTransition && !activeCamTransition.automatic
+        ? activeCamTransition
+        : null;
+      const observedCameraHomePos = userCameraTransition
+        ? userCameraTransition.endPos.clone()
+        : camera.position.clone();
+      const observedCameraHomeTarget = userCameraTransition
+        ? userCameraTransition.endTarget.clone()
+        : orbitControls.target.clone();
+      if (replayData && replayData.cameraInteractionVersion !== cameraInteractionVersion) {
+        replayData.cameraHomePosition = observedCameraHomePos.clone();
+        replayData.cameraHomeTarget = observedCameraHomeTarget.clone();
+        replayData.cameraInteractionVersion = cameraInteractionVersion;
+      }
+      const cameraHomePosition = replayData?.cameraHomePosition
+        ? replayData.cameraHomePosition.clone()
+        : observedCameraHomePos.clone();
+      const cameraHomeTarget = replayData?.cameraHomeTarget
+        ? replayData.cameraHomeTarget.clone()
+        : observedCameraHomeTarget.clone();
+      const cameraVersionAtStart = cameraInteractionVersion;
       if (replayData) {
         const priorTweenIndex = activeMoveTweens.indexOf(checkmateState.tween);
         if (priorTweenIndex >= 0) activeMoveTweens.splice(priorTweenIndex, 1);
@@ -5980,6 +6011,7 @@ export function initWizardChess() {
       checkmateState.phase = 'approach';
       checkmateState.attackerMinSeparation = null;
       checkmateState.strikeContactTriggered = false;
+      checkmateState.cameraReturnStarted = false;
 
       if (!kingPiece || !kingPiece.mesh) {
         checkmateState.phase = 'fallen';
@@ -6039,7 +6071,10 @@ export function initWizardChess() {
           attackerToR,
           attackerToC,
           attackerStartPos: attackerStartPos ? attackerStartPos.clone() : null,
-          attackerYaw: attackerPiece?.mesh?.rotation.y || 0
+          attackerYaw: attackerPiece?.mesh?.rotation.y || 0,
+          cameraHomePosition: cameraHomePosition.clone(),
+          cameraHomeTarget: cameraHomeTarget.clone(),
+          cameraInteractionVersion: cameraVersionAtStart
         };
       }
 
@@ -6142,7 +6177,8 @@ export function initWizardChess() {
         smoothCameraTo(
           new THREE.Vector3(homePos.x + camSideX, BOARD_SURFACE_Y + 0.65, camSideZ),
           duelFocus,
-          0.95
+          0.95,
+          true
         );
       }
 
@@ -6295,6 +6331,15 @@ export function initWizardChess() {
 
           const replay = checkmateState.replay;
           if (replay) {
+            if (
+              replay.cameraHomePosition &&
+              replay.cameraHomeTarget &&
+              heldCameraKeys.size === 0 &&
+              cameraInteractionVersion === replay.cameraInteractionVersion
+            ) {
+              checkmateState.cameraReturnStarted = true;
+              smoothCameraTo(replay.cameraHomePosition, replay.cameraHomeTarget, 1.2, true);
+            }
             if (
               replay.attackerPiece &&
               replay.attackerToR != null &&
@@ -6594,6 +6639,7 @@ export function initWizardChess() {
     }
 
     function setCameraPose(posArr, targetArr) {
+      cameraInteractionVersion += 1;
       activeCamTransition = null;
       if (Array.isArray(posArr) && posArr.length === 3) {
         camera.position.set(posArr[0], posArr[1], posArr[2]);
