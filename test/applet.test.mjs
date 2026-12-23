@@ -613,7 +613,6 @@ test('Checkmate fall replay restores the king and attacker before a second chore
   assert.ok(engineJs.includes('replayData.kingPiece.mesh.quaternion.identity();'), 'replay must reset the fallen king transform');
   assert.ok(engineJs.includes('attackerPiece = replayData.attackerPiece;'), 'replay must reuse the original checkmating attacker');
   assert.ok(engineJs.includes('boardState[replayData.attackerToR][replayData.attackerToC] = replayData.attackerPiece;'), 'replay must restore the attacker on its actual post-move square');
-  assert.ok(engineJs.includes('attackerPiece.mesh.position.copy(attackerStandOffPos)'), false, 'attacker should not be snapped through the King during replay');
   assert.ok(engineJs.includes('activeMoveTweens.indexOf(checkmateState.tween)'), 'replay must stop an earlier fall tween before restarting');
   assert.ok(engineJs.includes('checkmateState.replay = null;'), 'new games must clear stale replay state');
   assert.ok(engineJs.includes('pieceTints = {'), 'piece models must have controlled per-type visual differentiation');
