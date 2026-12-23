@@ -6933,9 +6933,11 @@ export function initWizardChess() {
         capturedByWhite = [];
         capturedByBlack = [];
         preMoveHighlightTask = null;
+        // clearAllPieces must run before clearing replay state so a detached
+        // checkmated king is removed from the scene as well as boardState.
+        clearAllPieces();
         clearCheckmateSequence();
         clearSquareHighlights();
-        clearAllPieces();
         for (const p of pieces) {
           const inst = instantiatePiece(p.type, p.color, p.r, p.c);
           inst.hasMoved = Boolean(p.hasMoved);
