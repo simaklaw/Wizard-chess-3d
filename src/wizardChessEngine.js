@@ -1914,7 +1914,10 @@ export function initWizardChess() {
       maxStepDelta: 0,
       columnDeflections: 0,
       minColumnClearance: Infinity,
-      lastColumnClearance: Infinity
+      lastColumnClearance: Infinity,
+      lastCastleMinPlanarSeparation: Infinity,
+      lastCastlePeakKingOutset: 0,
+      lastCastlePeakKingLeanRad: 0
     };
     window.__wizardChessTelemetry = cameraTelemetry;
 
@@ -4514,6 +4517,14 @@ export function initWizardChess() {
       // Detect Castling (King moves 2 files horizontally: e1->g1/c1 or e8->g8/c8) and animate the Rook simultaneously
       // Rook files come from the rules core, so Chess960 layouts castle correctly.
       const isCastling = Boolean(castleInfo);
+      // Castling happens on the first or eighth rank. Positive world Z is
+      // outward for rank 1, negative world Z is outward for rank 8.
+      const castleOuterSign = fromR === 7 ? 1 : -1;
+      if (isCastling) {
+        cameraTelemetry.lastCastleMinPlanarSeparation = Infinity;
+        cameraTelemetry.lastCastlePeakKingOutset = 0;
+        cameraTelemetry.lastCastlePeakKingLeanRad = 0;
+      }
       const castleRookFromC = isCastling ? castleInfo.rookFromC : -1;
       const castleRookToC = isCastling ? castleInfo.rookToC : -1;
       const castleRook = isCastling ? boardState[fromR][castleRookFromC] : null;
@@ -4611,6 +4622,18 @@ export function initWizardChess() {
         let by = BOARD_SURFACE_Y;
 
         const archSin = Math.sin(u * Math.PI);
+
+        if (isCastling && piece.type === 'king') {
+          // The King slips beyond the back-rank edge to pass the Rook instead
+          // of intersecting its path, then returns to the destination square.
+          // A shallow exponent makes the side-step clear early and keeps the
+          // two stone pedestals separated throughout Chess960 swaps as well.
+          const outwardIn = easeInOutCubic(Math.min(1, u / 0.28));
+          const outwardOut = easeInOutCubic(Math.min(1, (1 - u) / 0.25));
+          const outwardArc = Math.min(outwardIn, outwardOut);
+          bz += castleOuterSign * 0.36 * outwardArc;
+          piece.mesh.rotation.x = castleOuterSign * 0.12 * archSin;
+        }
 
         if (piece.type === 'knight') {
           if (isCapture) {
@@ -4982,6 +5005,26 @@ export function initWizardChess() {
               castleRookStartPos.x + (castleRookEndPos.x - castleRookStartPos.x) * rEase,
               BOARD_SURFACE_Y + Math.sin(u * Math.PI) * 0.05,
               castleRookStartPos.z + (castleRookEndPos.z - castleRookStartPos.z) * rEase
+            );
+
+            // Measure actual rendered transforms in the board plane. The
+            // minimum includes the start/end moments, where legal castle
+            // positions remain one full square apart.
+            const planarSeparation = Math.hypot(
+              piece.mesh.position.x - castleRook.mesh.position.x,
+              piece.mesh.position.z - castleRook.mesh.position.z
+            );
+            cameraTelemetry.lastCastleMinPlanarSeparation = Math.min(
+              cameraTelemetry.lastCastleMinPlanarSeparation,
+              planarSeparation
+            );
+            cameraTelemetry.lastCastlePeakKingOutset = Math.max(
+              cameraTelemetry.lastCastlePeakKingOutset,
+              Math.max(0, castleOuterSign * (piece.mesh.position.z - startPos.z))
+            );
+            cameraTelemetry.lastCastlePeakKingLeanRad = Math.max(
+              cameraTelemetry.lastCastlePeakKingLeanRad,
+              Math.abs(piece.mesh.rotation.x)
             );
           }
           const pDelta = piece.mesh.position.distanceTo(prevPiecePos);
@@ -5922,6 +5965,11 @@ export function initWizardChess() {
         }
       }
 
+      // A replay starts a fresh cinematic beat: the previous proclamation
+      // must not cover the new fall, and the banner flag must match the DOM.
+      const checkmateOverlay = document.getElementById('checkmate-overlay');
+      if (checkmateOverlay) checkmateOverlay.classList.remove('visible');
+      checkmateState.bannerVisible = false;
       checkmateState.active = true;
       checkmateState.defeatedColor = defeatedColor;
       checkmateState.winnerColor = actualWinner;
@@ -6118,10 +6166,8 @@ export function initWizardChess() {
         if (!checkmateState.active || !kingPiece.mesh) return true;
         elapsed += dt;
 
-        if (!bannerShown && elapsed >= 0.48) {
-          bannerShown = true;
-          showCheckmateBanner(actualWinner, defeatedColor);
-        }
+        // Keep the proclamation hidden throughout the stagger, fall, impact,
+        // and restitution. It is revealed only after the King is fully down.
 
         // Defeated King toppling trajectory
         if (elapsed <= tStagger) {
@@ -6220,6 +6266,7 @@ export function initWizardChess() {
             boardState[kingR][kingC] = attackerPiece;
           }
           if (!bannerShown) {
+            bannerShown = true;
             showCheckmateBanner(actualWinner, defeatedColor);
           }
           return true;
@@ -6889,6 +6936,11 @@ export function initWizardChess() {
         isAnimatingMove,
         gameOver,
         checkmateState: { ...checkmateState },
+        castleTelemetry: {
+          minPlanarSeparation: cameraTelemetry.lastCastleMinPlanarSeparation,
+          peakKingOutset: cameraTelemetry.lastCastlePeakKingOutset,
+          peakKingLeanRad: cameraTelemetry.lastCastlePeakKingLeanRad
+        },
         capturedByWhite,
         capturedByBlack,
         cameraPos: camera.position.toArray(),

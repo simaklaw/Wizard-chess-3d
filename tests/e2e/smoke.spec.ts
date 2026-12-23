@@ -41,7 +41,13 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       checkmateState: {
         phase: string;
         kingFallAngleDeg: number;
+        bannerVisible: boolean;
         replay: { attackerToR: number | null; attackerToC: number | null } | null;
+      };
+      castleTelemetry: {
+        minPlanarSeparation: number;
+        peakKingOutset: number;
+        peakKingLeanRad: number;
       };
       currentTurn: string;
       isAnimatingMove: boolean;
@@ -219,12 +225,20 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     ], 'w');
 
     const started = api.triggerCheckmateSequence('w', 'b');
-    api.stepBy(2.1, 42);
+    api.stepBy(0.65, 13);
+    const beforeFinishState = api.getState();
+    const bannerBeforeFallFinished = {
+      stateFlag: beforeFinishState.checkmateState.bannerVisible,
+      overlayVisible: Boolean(document.getElementById('checkmate-overlay')?.classList.contains('visible'))
+    };
+    api.stepBy(1.5, 30);
     const firstState = api.getState();
     const firstBoard = api.getBoardStateSummary();
     const first = {
       phase: firstState.checkmateState.phase,
       angle: firstState.checkmateState.kingFallAngleDeg,
+      bannerVisible: firstState.checkmateState.bannerVisible,
+      overlayVisible: Boolean(document.getElementById('checkmate-overlay')?.classList.contains('visible')),
       kingSquare: firstBoard[7][4],
       attackerSquare: firstBoard[0][4]
     };
@@ -235,6 +249,8 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     const reset = {
       phase: restartState.checkmateState.phase,
       angle: restartState.checkmateState.kingFallAngleDeg,
+      bannerVisible: restartState.checkmateState.bannerVisible,
+      overlayVisible: Boolean(document.getElementById('checkmate-overlay')?.classList.contains('visible')),
       kingSquare: restartBoard[7][4],
       attackerSquare: restartBoard[0][4]
     };
@@ -249,10 +265,14 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       attackerSquare: secondBoard[0][4]
     };
 
-    return { started, restarted, first, reset, second };
+    return { started, bannerBeforeFallFinished, restarted, first, reset, second };
   });
 
   expect(replay.started).toBe(true);
+  expect(replay.bannerBeforeFallFinished.stateFlag).toBe(false);
+  expect(replay.bannerBeforeFallFinished.overlayVisible).toBe(false);
+  expect(replay.first.bannerVisible).toBe(true);
+  expect(replay.first.overlayVisible).toBe(true);
   expect(replay.first.phase).toBe('fallen');
   expect(replay.first.angle).toBeGreaterThan(80);
   expect(replay.first.attackerSquare).toBeNull();
@@ -261,6 +281,8 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(replay.restarted).toBe(true);
   expect(replay.reset.phase).toBe('stagger');
   expect(replay.reset.angle).toBe(0);
+  expect(replay.reset.bannerVisible).toBe(false);
+  expect(replay.reset.overlayVisible).toBe(false);
   expect(replay.reset.kingSquare).toMatchObject({ type: 'king', color: 'w' });
   expect(replay.reset.attackerSquare).toMatchObject({ type: 'rook', color: 'b' });
 
@@ -289,12 +311,14 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     const played = api.playMoveText('f1h1');
     api.stepBy(1.6, 40);
     const board = api.getBoardStateSummary();
+    const castleTelemetry = api.getState().castleTelemetry;
     return {
       loaded,
       played,
       kingOnG1: board[7][6],
       rookOnF1: board[7][5],
-      h1: board[7][7]
+      h1: board[7][7],
+      castleTelemetry
     };
   });
 
@@ -303,6 +327,9 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(chess960UciCastle.kingOnG1).toMatchObject({ type: 'king', color: 'w' });
   expect(chess960UciCastle.rookOnF1).toMatchObject({ type: 'rook', color: 'w' });
   expect(chess960UciCastle.h1).toBeNull();
+  expect(chess960UciCastle.castleTelemetry.minPlanarSeparation).toBeGreaterThanOrEqual(0.318);
+  expect(chess960UciCastle.castleTelemetry.peakKingOutset).toBeGreaterThan(0.35);
+  expect(chess960UciCastle.castleTelemetry.peakKingLeanRad).toBeGreaterThan(0.10);
 
   // Chess960 PGN playback must retain castling intent when O-O shares the
   // king's destination with a legal one-square king move (f1-g1).
@@ -361,9 +388,9 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       { name: 'crossing-king-and-rook', fen: '4k3/8/8/8/8/8/8/5KR1 w G - 0 1' }
     ];
     const settleMove = () => {
-      // stepScriptForward completes the previous move before checking whether
-      // another scripted move exists. Since this PGN contains one move, the
-      // final call settles it without rendering another WebGL frame.
+      // Pump the real animation so the king/rook clearance is measured from
+      // their rendered transforms, not from the final board-only state.
+      api.stepBy(1.6, 40);
       const exhausted = api.stepScriptForward() === false;
       const state = api.getState();
       return {
@@ -399,6 +426,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
         currentTurn: state.currentTurn,
         historyLength: api.getMoveHistoryNotation().length,
         finalFen: api.getGameFen?.(),
+        castleTelemetry: state.castleTelemetry,
         boardSnapshot: board,
       };
     });
@@ -418,6 +446,9 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     expect(result.kingOnG1, result.name).toMatchObject({ type: 'king', color: 'w' });
     expect(result.rookOnF1, `${result.name}: ${JSON.stringify(result)}`).toMatchObject({ type: 'rook', color: 'w' });
     expect(result.h1, result.name).toBeNull();
+    expect(result.castleTelemetry.minPlanarSeparation, result.name).toBeGreaterThanOrEqual(0.318);
+    expect(result.castleTelemetry.peakKingOutset, result.name).toBeGreaterThan(0.35);
+    expect(result.castleTelemetry.peakKingLeanRad, result.name).toBeGreaterThan(0.10);
   }
 
   // Threefold repetition is claimable, not an automatic game end.
