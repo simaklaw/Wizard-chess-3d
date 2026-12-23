@@ -747,3 +747,17 @@ test('Chess960 castling rook is excluded from stationary trajectory blockers', (
     'the rook moving during castling must not block or deflect the king trajectory as a stationary bystander'
   );
 });
+
+
+test('standard board coordinates are rendered as crisp algebraic labels', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  const start = engineJs.indexOf('function buildBoardCoordinateLabels()');
+  const end = engineJs.indexOf('function setBoardNotationStyle', start);
+  assert.ok(start >= 0 && end > start, 'board coordinate renderer must exist');
+  const renderer = engineJs.slice(start, end);
+  assert.ok(renderer.includes('canvas.width = 512') && renderer.includes('canvas.height = 512'), 'coordinate labels must use a high-resolution canvas');
+  assert.ok(renderer.includes("['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']"), 'standard files must be the exact a-h sequence');
+  assert.ok(renderer.includes("String(8 - i)"), 'standard ranks must be the exact 8-1 sequence');
+  assert.ok(renderer.includes('ctx.strokeText(label, 256, 260)'), 'standard labels must have a crisp dark outline for contrast');
+  assert.ok(renderer.includes('sprite.scale.set(0.18, 0.18, 1)'), 'standard labels must be large enough to read in the mobile board view');
+});
