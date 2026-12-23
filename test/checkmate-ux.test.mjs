@@ -27,4 +27,6 @@ test('procedural chessboard textures render above the old 256px maps', () => {
   const end = engine.indexOf('function applyBoardStoneTexture', start);
   assert.ok(start >= 0 && end > start, 'procedural board texture generator must exist');
   assert.match(engine.slice(start, end), /const size = 384;/, 'board texture maps must use the increased 384px resolution');
+  assert.ok(engine.includes('lightTex.colorSpace = THREE.SRGBColorSpace'), 'board colour maps must use the correct sRGB colour space');
+  assert.ok(engine.includes('Math.min(4, renderer.capabilities.getMaxAnisotropy())'), 'board texture filtering must be improved without forcing maximum device cost');
 });
