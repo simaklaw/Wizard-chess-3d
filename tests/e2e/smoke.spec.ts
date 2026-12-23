@@ -284,7 +284,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(replay.first.phase).toBe('fallen');
   expect(replay.first.angle).toBeGreaterThan(80);
   expect(replay.first.attackerSquare).toMatchObject({ type: 'rook', color: 'b' });
-  expect(replay.first.kingSquare).toBeNull();
+  expect(replay.first.kingSquare).toMatchObject({ type: 'king', color: 'w' });
   expect(replay.first.strikeContactTriggered).toBe(true);
   expect(replay.first.attackerMinSeparation).toBeGreaterThanOrEqual(0.318);
   expect(replay.first.resultText).toMatch(/Мат|Checkmate/i);
@@ -303,7 +303,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(replay.second.phase).toBe('fallen');
   expect(replay.second.angle).toBeGreaterThan(80);
   expect(replay.second.attackerSquare).toMatchObject({ type: 'rook', color: 'b' });
-  expect(replay.second.kingSquare).toBeNull();
+  expect(replay.second.kingSquare).toMatchObject({ type: 'king', color: 'w' });
 
   // Live coordinate input in Chess960 uses king-to-rook-origin UCI encoding.
   const chess960UciCastle = await page.evaluate(() => {
