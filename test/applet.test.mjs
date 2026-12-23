@@ -629,9 +629,10 @@ test('Interactive promotion choice and selectable algebraic board coordinates ar
   assert.ok(engineJs.includes('choosePromotion: (type) =>'), 'engine must resume the pending move with the selected piece');
   assert.ok(appTsx.includes("onEngineEvent('promotionRequested'"), 'React UI must receive promotion requests');
   assert.ok(appTsx.includes('handleChoosePromotion(choice.id)'), 'all four promotion choices must call the engine');
-  assert.ok(engineJs.includes("['𝔞', '𝔟', '𝔠', '𝔡', '𝔢', '𝔣', '𝔤', '𝔥']"), 'Gothic coordinates must be available');
-  assert.ok(engineJs.includes("setBoardNotationStyle(style)"), 'board notation must be switchable');
-  assert.ok(appTsx.includes("handleSetBoardNotationStyle('standard')"), 'standard algebraic notation must be selectable');
+  assert.ok(!engineJs.includes('buildBoardCoordinateLabels'), 'the board must not render decorative coordinate sprites');
+  assert.ok(!engineJs.includes('boardCoordinateGroup'), 'no painted coordinate group should be attached to the board');
+  assert.ok(!appTsx.includes('handleSetBoardNotationStyle'), 'the menu must not offer a fake coordinate-board style switch');
+  assert.ok(!appTsx.includes('notationStyle}'), 'the board menu must not show a coordinate-style section');
   assert.ok(busTs.includes("promotionRequested: { color: 'w' | 'b' }"), 'promotion requests must be typed on the engine bus');
 });
 
@@ -749,15 +750,11 @@ test('Chess960 castling rook is excluded from stationary trajectory blockers', (
 });
 
 
-test('standard board coordinates are rendered as crisp algebraic labels', () => {
+test('painted board coordinates are removed from the 3D board and menu', () => {
   const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
-  const start = engineJs.indexOf('function buildBoardCoordinateLabels()');
-  const end = engineJs.indexOf('function setBoardNotationStyle', start);
-  assert.ok(start >= 0 && end > start, 'board coordinate renderer must exist');
-  const renderer = engineJs.slice(start, end);
-  assert.ok(renderer.includes('canvas.width = 512') && renderer.includes('canvas.height = 512'), 'coordinate labels must use a high-resolution canvas');
-  assert.ok(renderer.includes("['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']"), 'standard files must be the exact a-h sequence');
-  assert.ok(renderer.includes("String(8 - i)"), 'standard ranks must be the exact 8-1 sequence');
-  assert.ok(renderer.includes('ctx.strokeText(label, 256, 260)'), 'standard labels must have a crisp dark outline for contrast');
-  assert.ok(renderer.includes('sprite.scale.set(0.18, 0.18, 1)'), 'standard labels must be large enough to read in the mobile board view');
+  const appTsx = fs.readFileSync(path.join(ROOT, 'src/App.tsx'), 'utf-8');
+  assert.ok(!engineJs.includes('buildBoardCoordinateLabels'), 'the 3D board must not paint file/rank labels around its border');
+  assert.ok(!engineJs.includes('boardCoordinateGroup'), 'the coordinate sprite group must be removed entirely');
+  assert.ok(!appTsx.includes('handleSetBoardNotationStyle'), 'the menu must not expose the painted coordinate option');
+  assert.ok(!appTsx.includes('wizardChess_boardNotation'), 'the obsolete coordinate preference must no longer be loaded or saved');
 });

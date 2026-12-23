@@ -85,14 +85,6 @@ export default function App() {
       return 'obsidian';
     }
   });
-  const [boardNotationStyle, setBoardNotationStyle] = useState<'gothic' | 'standard'>(() => {
-    try {
-      return localStorage.getItem('wizardChess_boardNotation') === 'standard' ? 'standard' : 'gothic';
-    } catch (e) {
-      return 'gothic';
-    }
-  });
-
   const [drawerTab, setDrawerTab] = useState<'game' | 'board' | 'camera' | 'audio'>('game');
   const [timeControl, setTimeControl] = useState<string>('rapid_10_0');
   const [aiDifficulty, setAiDifficulty] = useState<string>('intermediate');
@@ -128,9 +120,6 @@ export default function App() {
         }
         if (active && api?.getBoardStoneTexture) {
           setBoardStone(api.getBoardStoneTexture());
-        }
-        if (active && api?.getBoardNotationStyle) {
-          setBoardNotationStyle(api.getBoardNotationStyle());
         }
         if (active && api?.setPromotionPiece) {
           api.setPromotionPiece(promotionPiece as 'queen' | 'rook' | 'knight' | 'bishop');
@@ -443,12 +432,6 @@ export default function App() {
   const handleSetBoardStone = (styleId: string) => {
     setBoardStone(styleId);
     wizardChessRef.current?.setBoardStoneTexture?.(styleId);
-  };
-
-  const handleSetBoardNotationStyle = (style: 'gothic' | 'standard') => {
-    setBoardNotationStyle(style);
-    try { localStorage.setItem('wizardChess_boardNotation', style); } catch (e) {}
-    wizardChessRef.current?.setBoardNotationStyle?.(style);
   };
 
   const handleSetTimeControl = (val: string) => {
@@ -1406,20 +1389,6 @@ export default function App() {
             className={`drawer-tab-panel ${drawerTab === 'board' ? 'active' : ''}`}
             style={{ display: drawerTab === 'board' ? 'flex' : 'none' }}
           >
-            <div className="drawer-section">
-              <div className="drawer-section-header">
-                <span className="drawer-section-icon" aria-hidden="true"><Icon name="list" /></span>
-                <span className="drawer-section-title">{t.notationStyle}</span>
-              </div>
-              <div className="menu-segments-row" role="radiogroup" aria-label={t.notationStyle} onKeyDown={handleRovingKeys}>
-                <button type="button" role="radio" aria-checked={boardNotationStyle === 'gothic'} className={`menu-segment-btn ${boardNotationStyle === 'gothic' ? 'active' : ''}`} onClick={() => handleSetBoardNotationStyle('gothic')}>
-                  <span className="segment-icon" aria-hidden="true">𝔞</span><span>{t.notationGothic}</span>
-                </button>
-                <button type="button" role="radio" aria-checked={boardNotationStyle === 'standard'} className={`menu-segment-btn ${boardNotationStyle === 'standard' ? 'active' : ''}`} onClick={() => handleSetBoardNotationStyle('standard')}>
-                  <span className="segment-icon" aria-hidden="true">a1</span><span>{t.notationStandard}</span>
-                </button>
-              </div>
-            </div>
             <div className="drawer-section">
               <div className="drawer-section-header">
                 <span className="drawer-section-icon" aria-hidden="true"><Icon name="hall" /></span>
