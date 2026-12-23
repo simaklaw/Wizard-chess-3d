@@ -299,7 +299,38 @@ select {
 }
 
 .hud-menu-btn {
-  border-color: var(--color-ink-2);
+  min-height: 44px;
+  min-width: 108px;
+  padding-inline: var(--space-md);
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.24);
+}
+
+.hud-menu-btn:hover {
+  border-color: var(--color-ink);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.hud-menu-btn .menu-label {
+  white-space: nowrap;
+}
+
+.status-pill.game-over {
+  border-color: var(--color-accent);
+  background: color-mix(in oklch, var(--color-hud) 84%, var(--color-accent));
+}
+
+.status-pill.game-over #turn-text {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.status-pill.game-over .turn-dot {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .hud-lang-toggle {
@@ -416,131 +447,6 @@ body.cinematic-ui-hidden #hud-bottom {
 body.cinematic-ui-hidden .skip-tour-btn {
   opacity: 0;
   pointer-events: none;
-}
-
-/* -------------------------------------------------- checkmate proclamation */
-
-#checkmate-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 24;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  padding-top: 84px;
-  pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity var(--dur-long) var(--ease-out), visibility 0s linear var(--dur-long);
-}
-
-#checkmate-overlay.visible {
-  opacity: 1;
-  visibility: visible;
-  transition: opacity var(--dur-long) var(--ease-out), visibility 0s;
-}
-
-#checkmate-overlay.visible .checkmate-banner {
-  pointer-events: auto;
-}
-
-.checkmate-banner {
-  position: relative;
-  min-width: 480px;
-  max-width: 92vw;
-  padding: var(--space-lg) var(--space-xl) var(--space-lg);
-  background: var(--color-scrim);
-  border: var(--rule-hair) solid var(--color-rule);
-  border-top: 2px solid var(--color-accent);
-  text-align: left;
-  pointer-events: none;
-}
-
-.checkmate-ornament {
-  font-size: var(--text-sm);
-  color: var(--color-muted);
-}
-
-.checkmate-crown {
-  position: absolute;
-  top: var(--space-md);
-  right: var(--space-lg);
-  font-size: var(--text-3xl);
-  line-height: 1;
-  color: var(--color-ink-2);
-}
-
-.checkmate-title {
-  margin-top: var(--space-xs);
-  font-family: var(--font-display);
-  font-size: 5rem;
-  font-weight: var(--display-weight);
-  line-height: 1;
-  letter-spacing: var(--tracking-display);
-  text-transform: uppercase;
-  color: var(--color-ink);
-  overflow-wrap: break-word;
-  min-width: 0;
-}
-
-.checkmate-rule {
-  width: 100%;
-  height: 1px;
-  margin: var(--space-md) 0;
-  background: var(--color-rule);
-}
-
-.checkmate-subtitle {
-  font-size: var(--text-lg);
-  color: var(--color-ink-2);
-}
-
-.checkmate-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-  margin-top: var(--space-lg);
-}
-
-.checkmate-btn {
-  min-height: 44px;
-  padding: 0 var(--space-md);
-  background: transparent;
-  border: var(--rule-hair) solid var(--color-ink-2);
-  border-radius: var(--radius-card);
-  color: var(--color-ink);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
-}
-
-.checkmate-btn:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-
-#btn-checkmate-newgame {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-accent-ink);
-}
-
-#btn-checkmate-newgame:hover {
-  border-color: var(--color-ink);
-  color: var(--color-accent-ink);
-}
-
-.checkmate-btn.secondary {
-  border-color: transparent;
-  color: var(--color-muted);
-}
-
-.checkmate-btn.secondary:hover {
-  border-color: var(--color-rule);
-  color: var(--color-ink);
 }
 
 /* ------------------------------------------------ loading and error plates */
@@ -1653,25 +1559,6 @@ html.js body.cinematic-ui-hidden .history-preview-banner {
 
   .preview-banner-text {
     white-space: normal;
-  }
-
-  #checkmate-overlay {
-    padding-top: 112px;
-  }
-
-  .checkmate-banner {
-    min-width: 0;
-    width: calc(100% - 24px);
-    max-width: 440px;
-    padding: var(--space-md);
-  }
-
-  .checkmate-title {
-    font-size: 3.5rem;
-  }
-
-  .checkmate-subtitle {
-    font-size: var(--text-md);
   }
 
   #eval-bar {
