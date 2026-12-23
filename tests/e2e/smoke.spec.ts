@@ -42,6 +42,8 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
         phase: string;
         kingFallAngleDeg: number;
         bannerVisible: boolean;
+        attackerMinSeparation: number | null;
+        strikeContactTriggered: boolean;
         replay: { attackerToR: number | null; attackerToC: number | null } | null;
       };
       castleTelemetry: {
@@ -231,7 +233,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       stateFlag: beforeFinishState.checkmateState.bannerVisible,
       overlayVisible: Boolean(document.getElementById('checkmate-overlay')?.classList.contains('visible'))
     };
-    api.stepBy(1.5, 30);
+    api.stepBy(2.5, 50);
     const firstState = api.getState();
     const firstBoard = api.getBoardStateSummary();
     const first = {
@@ -239,6 +241,8 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       angle: firstState.checkmateState.kingFallAngleDeg,
       bannerVisible: firstState.checkmateState.bannerVisible,
       overlayVisible: Boolean(document.getElementById('checkmate-overlay')?.classList.contains('visible')),
+      attackerMinSeparation: firstState.checkmateState.attackerMinSeparation,
+      strikeContactTriggered: firstState.checkmateState.strikeContactTriggered,
       kingSquare: firstBoard[7][4],
       attackerSquare: firstBoard[0][4]
     };
@@ -255,7 +259,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       attackerSquare: restartBoard[0][4]
     };
 
-    api.stepBy(2.1, 42);
+    api.stepBy(3.2, 64);
     const secondState = api.getState();
     const secondBoard = api.getBoardStateSummary();
     const second = {
@@ -272,11 +276,13 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(replay.bannerBeforeFallFinished.stateFlag).toBe(false);
   expect(replay.bannerBeforeFallFinished.overlayVisible).toBe(false);
   expect(replay.first.bannerVisible).toBe(true);
-  expect(replay.first.overlayVisible).toBe(true);
+  expect(replay.first.overlayVisible).toBe(false);
   expect(replay.first.phase).toBe('fallen');
   expect(replay.first.angle).toBeGreaterThan(80);
-  expect(replay.first.attackerSquare).toBeNull();
-  expect(replay.first.kingSquare).toMatchObject({ type: 'rook', color: 'b' });
+  expect(replay.first.attackerSquare).toMatchObject({ type: 'rook', color: 'b' });
+  expect(replay.first.kingSquare).toBeNull();
+  expect(replay.first.strikeContactTriggered).toBe(true);
+  expect(replay.first.attackerMinSeparation).toBeGreaterThanOrEqual(0.318);
 
   expect(replay.restarted).toBe(true);
   expect(replay.reset.phase).toBe('stagger');
@@ -288,8 +294,8 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
 
   expect(replay.second.phase).toBe('fallen');
   expect(replay.second.angle).toBeGreaterThan(80);
-  expect(replay.second.attackerSquare).toBeNull();
-  expect(replay.second.kingSquare).toMatchObject({ type: 'rook', color: 'b' });
+  expect(replay.second.attackerSquare).toMatchObject({ type: 'rook', color: 'b' });
+  expect(replay.second.kingSquare).toBeNull();
 
   // Live coordinate input in Chess960 uses king-to-rook-origin UCI encoding.
   const chess960UciCastle = await page.evaluate(() => {
