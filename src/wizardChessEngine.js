@@ -10,7 +10,7 @@ import { emitEngineEvent } from './engineBus.ts';
 import { parseNotationToMoves, startingFenFromPgn, variantForPgnImport } from './chess/notation.js';
 import { TIME_CONTROLS, DEFAULT_TIME_CONTROL, formatClockTime } from './chess/timeControls.js';
 import { generateChess960BackRow, chess960StartFen as buildChess960StartFen } from './chess/chess960.js';
-import { toCoreBoard as adapterToCoreBoard, buildCoreState as adapterBuildCoreState, halfmoveClock as adapterHalfmoveClock, drawStatus, fenStateToEnginePosition, coreMovesToEngineMoves } from './chess/engineAdapter.js';
+import { toCoreBoard as adapterToCoreBoard, buildCoreState as adapterBuildCoreState, halfmoveClock as adapterHalfmoveClock, drawStatus, drawClaimableIntendedMoves, fenStateToEnginePosition, coreMovesToEngineMoves } from './chess/engineAdapter.js';
 import { createClock, resetClock, addIncrement, stepClock } from './chess/clock.js';
 import { buildPgn } from './chess/pgn.js';
 import { BOARD_STONE_LOOKS } from './boardStoneLooks.js';
@@ -1892,6 +1892,7 @@ export function initWizardChess() {
     let isAnimatingMove = false;
     let gameOver = false;
     let gameEndRecorded = false;
+    let finishedDrawReason = null;
     let capturedByWhite = 0;
     let capturedByBlack = 0;
 
@@ -2335,7 +2336,9 @@ export function initWizardChess() {
         })),
         liveSnapshot: compactSnapshot(captureBoardSnapshot()),
         // Needed so a restored finished game exports the right PGN result.
-        result: gameOver ? { winnerColor: checkmateState.winnerColor || null } : null
+        result: gameOver ? { winnerColor: checkmateState.winnerColor || null } : null,
+        // Intended-move draw claims cannot be reconstructed from the final board alone.
+        drawReason: gameOver ? finishedDrawReason : null
       };
     }
 
@@ -2650,6 +2653,7 @@ export function initWizardChess() {
       restoreBoardSnapshot(liveSnap);
       if (gameOver) {
         const w = data.result && data.result.winnerColor;
+        finishedDrawReason = ['fiftyMoveRule', 'threefoldRepetition'].includes(data.drawReason) ? data.drawReason : null;
         checkmateState.winnerColor = w === 'w' || w === 'b' ? w : null;
         if (checkmateState.winnerColor) {
           checkmateState.defeatedColor = w === 'w' ? 'b' : 'w';
@@ -2660,7 +2664,7 @@ export function initWizardChess() {
           const turnText = document.getElementById('turn-text');
           const legalMoves = getAllLegalMoves(currentTurn);
           const drawMessage = legalMoves.length > 0
-            ? getDrawMessage(getDrawStatus().automaticReason || getDrawStatus().claimableReason)
+            ? getDrawMessage(finishedDrawReason || getDrawStatus().automaticReason || getDrawStatus().claimableReason)
             : null;
           if (turnText && drawMessage) {
             turnText.textContent = drawMessage;
@@ -2798,6 +2802,12 @@ export function initWizardChess() {
       return getDrawStatus().claimableReason;
     }
 
+    function getClaimableDrawIntendedMoves() {
+      if (gameOver || isAnimatingMove || previewingPly !== null) return [];
+      if (gameMode === 'single' && currentTurn !== playerColor) return [];
+      return drawClaimableIntendedMoves(buildCoreState(), repetitionCounts);
+    }
+
     function getDrawMessage(reason = getDrawStatus().automaticReason) {
       const t = getTranslations();
       if (reason === 'insufficientMaterial') return t.drawInsufficientMaterial;
@@ -2808,11 +2818,10 @@ export function initWizardChess() {
       return null;
     }
 
-    function claimDraw() {
-      const reason = getClaimableDrawReason();
+    function finishDrawClaim(reason) {
       if (!reason) return false;
-
       gameOver = true;
+      finishedDrawReason = reason;
       chessClock.running = false;
       const message = getDrawMessage(reason);
       const turnText = document.getElementById('turn-text');
@@ -2820,8 +2829,39 @@ export function initWizardChess() {
       announceGameEnd('draw', reason, null);
       updateClockDOM();
       saveGameToStorage();
-      emitEngineEvent('drawClaimChanged', { claimableReason: null });
+      emitEngineEvent('drawClaimChanged', { claimableReason: null, intendedMoveAvailable: false });
       return true;
+    }
+
+    function claimDraw() {
+      const reason = getClaimableDrawReason();
+      return finishDrawClaim(reason);
+    }
+
+    /** Claim a draw before playing the declared move, as allowed by FIDE 9.2.1 / 9.3.1. */
+    function claimDrawByMoveText(text) {
+      const raw = String(text || '').trim();
+      if (!raw) return { ok: false, reason: 'empty' };
+      if (gameOver) return { ok: false, reason: 'gameOver' };
+      if (isAnimatingMove || previewingPly !== null) return { ok: false, reason: 'busy' };
+      if (gameMode === 'single' && currentTurn !== playerColor) return { ok: false, reason: 'notYourTurn' };
+      let parsed = [];
+      try {
+        if (/\\s/.test(raw)) return { ok: false, reason: 'illegal' };
+        parsed = parseNotationToMoves(raw, { fen: getGameFen(), variant: currentVariant });
+      } catch (e) {
+        return { ok: false, reason: 'illegal' };
+      }
+      if (parsed.length !== 1) return { ok: false, reason: 'illegal' };
+      const intended = parsed[0];
+      const candidate = getClaimableDrawIntendedMoves().find(({ move }) =>
+        move.from.r === intended.fromR && move.from.c === intended.fromC &&
+        move.to.r === intended.toR && move.to.c === intended.toC &&
+        String(move.castle || '') === String(intended.castle || '') &&
+        (move.promotion ? PROMO_CORE_TO_TYPE[move.promotion] : 'queen') === intended.promotion
+      );
+      if (!candidate) return { ok: false, reason: 'notClaimable' };
+      return finishDrawClaim(candidate.reason) ? { ok: true } : { ok: false, reason: 'notClaimable' };
     }
 
     function undoChessMove() {
@@ -2864,6 +2904,7 @@ export function initWizardChess() {
         if (gameOver) {
           gameOver = false;
           gameEndRecorded = false;
+          finishedDrawReason = null;
           clearCheckmateSequence();
         }
         if (moveHistory.length > 0) {
@@ -3122,6 +3163,7 @@ export function initWizardChess() {
       isAnimatingMove = false;
       gameOver = false;
       gameEndRecorded = false;
+      finishedDrawReason = null;
       enPassantTarget = null;
       capturedByWhite = 0;
       capturedByBlack = 0;
@@ -6227,7 +6269,8 @@ export function initWizardChess() {
       const drawState = getDrawStatus();
       const drawMessage = legalMoves.length > 0 ? getDrawMessage(drawState.automaticReason) : null;
       const claimableReason = getClaimableDrawReason(legalMoves.length > 0);
-      emitEngineEvent('drawClaimChanged', { claimableReason });
+      const intendedMoveAvailable = !claimableReason && getClaimableDrawIntendedMoves().length > 0;
+      emitEngineEvent('drawClaimChanged', { claimableReason, intendedMoveAvailable });
       if (legalMoves.length === 0) {
         gameOver = true;
         if (inCheck) {
@@ -6882,6 +6925,8 @@ export function initWizardChess() {
         moveHistoryNotation: [...moveHistoryNotation]
       }),
       claimDraw,
+      claimDrawByMoveText,
+      getClaimableDrawIntendedMoves,
       getDrawClaimReason: getClaimableDrawReason,
       undoMove: undoChessMove,
       undoChessMove,

@@ -696,20 +696,30 @@ test('restored finished draws show their draw result instead of a blank turn sta
 
 test('claimed FIDE draws persist and restore their visible result', () => {
   const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
-  const claimStart = engineJs.indexOf('function claimDraw()');
+  const claimStart = engineJs.indexOf('function finishDrawClaim(reason)');
   const claimEnd = engineJs.indexOf('function undoChessMove()', claimStart);
-  assert.ok(claimStart >= 0 && claimEnd > claimStart, 'engine must define a bounded draw-claim handler');
+  assert.ok(claimStart >= 0 && claimEnd > claimStart, 'engine must define a bounded shared draw-claim handler');
   const claimHandler = engineJs.slice(claimStart, claimEnd);
   assert.match(claimHandler, /gameOver\s*=\s*true/, 'claiming a draw must finish the game');
+  assert.match(claimHandler, /finishedDrawReason\s*=\s*reason/, 'the exact claimed draw reason must be retained');
   assert.match(claimHandler, /chessClock\.running\s*=\s*false/, 'claiming a draw must stop both clocks');
   assert.match(claimHandler, /announceGameEnd\('draw',\s*reason,\s*null\)/, 'claiming a draw must announce its exact reason');
   assert.match(claimHandler, /saveGameToStorage\(\)/, 'claiming a draw must persist the finished result');
+  assert.match(claimHandler, /function claimDrawByMoveText/, 'FIDE intended-move claims must use the same terminal handler');
+
+  const serializeStart = engineJs.indexOf('function serializeGame()');
+  const serializeEnd = engineJs.indexOf('// Hint:', serializeStart);
+  const serialized = engineJs.slice(serializeStart, serializeEnd);
+  assert.match(serialized, /drawReason:\s*gameOver\s*\?\s*finishedDrawReason/,
+    'the claimed draw reason must be stored with the saved game');
 
   const restoreStart = engineJs.indexOf('function applySavedGame(');
   const restoreEnd = engineJs.indexOf('// Interactive Move History Position Preview', restoreStart);
   const restoreHandler = engineJs.slice(restoreStart, restoreEnd);
-  assert.match(restoreHandler, /getDrawStatus\(\)\.automaticReason\s*\|\|\s*getDrawStatus\(\)\.claimableReason/,
-    'restoring a claimed draw must recover its message from the restored position');
+  assert.match(restoreHandler, /finishedDrawReason\s*=\s*\['fiftyMoveRule',\s*'threefoldRepetition'\]\.includes\(data\.drawReason\)/,
+    'restoring a claimed draw must restore the exact claim reason');
+  assert.match(restoreHandler, /getDrawMessage\(finishedDrawReason\s*\|\|\s*getDrawStatus\(\)\.automaticReason/,
+    'restoring a claimed draw must rebuild its message from the saved reason');
 });
 
 test('history after-snapshot is captured after end-state detection and clock hand-off', () => {

@@ -5,7 +5,7 @@
  * Engine boards hold { type: 'pawn'|'knight'|..., color, hasMoved } objects; the core
  * uses { type: 'p'|'n'|..., color } and explicit castling rights keyed by rook file.
  */
-import { insufficientMaterial, positionKey } from './rules.js';
+import { insufficientMaterial, positionKey, legalMoves, makeMove } from './rules.js';
 
 const ENGINE_TYPE_TO_CORE = { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', king: 'k' };
 const CORE_TYPE_TO_ENGINE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
@@ -100,6 +100,35 @@ export function drawStatus(coreState, repetitionCounts) {
     return { automaticReason: null, claimableReason: 'fiftyMoveRule' };
   }
   return { automaticReason: null, claimableReason: null };
+}
+
+/**
+ * Legal intended moves that would make a claimable FIDE draw available.
+ * The intended move is not applied to the live board: a successful claim ends
+ * the game before that move is played (Articles 9.2.1 and 9.3.1).
+ */
+export function drawClaimableIntendedMoves(coreState, repetitionCounts = {}) {
+  const currentStatus = drawStatus(coreState, repetitionCounts);
+  if (currentStatus.automaticReason || currentStatus.claimableReason) return [];
+
+  const claims = [];
+  for (const move of legalMoves(coreState)) {
+    const nextState = makeMove(coreState, move);
+    const key = positionKey(nextState);
+    const nextRepetitions = (repetitionCounts[key] || 0) + 1;
+    // A move that would create a fifth occurrence is also a valid pre-move
+    // threefold claim. Automatic fivefold only applies after that move is made.
+    if (nextRepetitions >= 3) {
+      claims.push({ move, reason: 'threefoldRepetition' });
+      continue;
+    }
+
+    const nextStatus = drawStatus(nextState, { ...repetitionCounts, [key]: nextRepetitions });
+    if (nextStatus.claimableReason) {
+      claims.push({ move, reason: nextStatus.claimableReason });
+    }
+  }
+  return claims;
 }
 
 /**
