@@ -1238,24 +1238,38 @@ export function initWizardChess() {
         ? ['𝔞', '𝔟', '𝔠', '𝔡', '𝔢', '𝔣', '𝔤', '𝔥']
         : ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
       const makeLabel = (label, x, z) => {
+        // A 512px canvas keeps the algebraic notation sharp on high-DPI phones
+        // and after the board is viewed from a shallow camera angle.
         const canvas = document.createElement('canvas');
-        canvas.width = 128;
-        canvas.height = 128;
+        canvas.width = 512;
+        canvas.height = 512;
         const ctx = canvas.getContext('2d');
-        ctx.clearRect(0, 0, 128, 128);
-        ctx.font = boardNotationStyle === 'gothic' ? 'bold 78px Georgia, serif' : '600 68px Arial, sans-serif';
+        ctx.clearRect(0, 0, 512, 512);
+        ctx.font = boardNotationStyle === 'gothic'
+          ? 'bold 300px Georgia, serif'
+          : '700 292px Arial, Helvetica, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = boardNotationStyle === 'gothic' ? '#d4b978' : '#e7e5df';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = boardNotationStyle === 'gothic' ? 22 : 28;
+        ctx.strokeStyle = '#100d09';
+        ctx.strokeText(label, 256, 260);
+        ctx.fillStyle = boardNotationStyle === 'gothic' ? '#e2c47d' : '#fff8e8';
         ctx.shadowColor = '#080a0f';
-        ctx.shadowBlur = 7;
-        ctx.fillText(label, 64, 66);
+        ctx.shadowBlur = 16;
+        ctx.fillText(label, 256, 260);
         const texture = new THREE.CanvasTexture(canvas);
         texture.colorSpace = THREE.SRGBColorSpace;
-        const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+        texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        const material = new THREE.SpriteMaterial({
+          map: texture,
+          transparent: true,
+          depthTest: false,
+          toneMapped: false
+        });
         const sprite = new THREE.Sprite(material);
         sprite.position.set(x, BOARD_SURFACE_Y + 0.035, z);
-        sprite.scale.set(0.13, 0.13, 1);
+        sprite.scale.set(0.18, 0.18, 1);
         sprite.renderOrder = 20;
         boardCoordinateGroup.add(sprite);
       };
