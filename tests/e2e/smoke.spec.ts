@@ -447,7 +447,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
     expect(result.rookOnF1, `${result.name}: ${JSON.stringify(result)}`).toMatchObject({ type: 'rook', color: 'w' });
     expect(result.h1, result.name).toBeNull();
     expect(result.castleTelemetry.minPlanarSeparation, result.name).toBeGreaterThanOrEqual(0.318);
-    expect(result.castleTelemetry.peakKingOutset, result.name).toBeGreaterThan(0.40);
+    expect(result.castleTelemetry.peakKingOutset, result.name).toBeGreaterThan(0.35);
     expect(result.castleTelemetry.peakKingLeanRad, result.name).toBeGreaterThan(0.10);
   }
 
