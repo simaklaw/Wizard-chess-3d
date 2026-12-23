@@ -247,6 +247,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       attackerSquare: firstBoard[0][4],
       resultText: document.getElementById('turn-text')?.textContent || '',
       menuLabel: document.getElementById('btn-menu-toggle')?.getAttribute('aria-label') || '',
+      drawerOpen: Boolean(document.getElementById('side-drawer')?.classList.contains('open')),
       boardStillVisible: Boolean(document.querySelector('#canvas-container canvas'))
     };
 
@@ -288,6 +289,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
   expect(replay.first.attackerMinSeparation).toBeGreaterThanOrEqual(0.318);
   expect(replay.first.resultText).toMatch(/Мат|Checkmate/i);
   expect(replay.first.menuLabel).toMatch(/меню|menu/i);
+  expect(replay.first.drawerOpen).toBe(false);
   expect(replay.first.boardStillVisible).toBe(true);
 
   expect(replay.restarted).toBe(true);
