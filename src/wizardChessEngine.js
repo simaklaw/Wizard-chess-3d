@@ -972,13 +972,6 @@ export function initWizardChess() {
 
     const boardGroup = new THREE.Group();
     scene.add(boardGroup);
-    const boardCoordinateGroup = new THREE.Group();
-    boardGroup.add(boardCoordinateGroup);
-    let boardNotationStyle = 'gothic';
-    try {
-      const savedNotation = localStorage.getItem('wizardChess_boardNotation');
-      if (savedNotation === 'standard' || savedNotation === 'gothic') boardNotationStyle = savedNotation;
-    } catch (e) {}
     const squareHighlightsGroup = new THREE.Group();
     scene.add(squareHighlightsGroup);
     const lastMoveHighlightsGroup = new THREE.Group();
@@ -1227,68 +1220,6 @@ export function initWizardChess() {
       return currentBoardStoneLook;
     }
 
-    function buildBoardCoordinateLabels() {
-      while (boardCoordinateGroup.children.length) {
-        const old = boardCoordinateGroup.children[0];
-        boardCoordinateGroup.remove(old);
-        if (old.material?.map) old.material.map.dispose();
-        old.material?.dispose();
-      }
-      const files = boardNotationStyle === 'gothic'
-        ? ['𝔞', '𝔟', '𝔠', '𝔡', '𝔢', '𝔣', '𝔤', '𝔥']
-        : ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-      const makeLabel = (label, x, z) => {
-        // A 512px canvas keeps the algebraic notation sharp on high-DPI phones
-        // and after the board is viewed from a shallow camera angle.
-        const canvas = document.createElement('canvas');
-        canvas.width = 512;
-        canvas.height = 512;
-        const ctx = canvas.getContext('2d');
-        ctx.clearRect(0, 0, 512, 512);
-        ctx.font = boardNotationStyle === 'gothic'
-          ? 'bold 300px Georgia, serif'
-          : '700 292px Arial, Helvetica, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = boardNotationStyle === 'gothic' ? 22 : 28;
-        ctx.strokeStyle = '#100d09';
-        ctx.strokeText(label, 256, 260);
-        ctx.fillStyle = boardNotationStyle === 'gothic' ? '#e2c47d' : '#fff8e8';
-        ctx.shadowColor = '#080a0f';
-        ctx.shadowBlur = 16;
-        ctx.fillText(label, 256, 260);
-        const texture = new THREE.CanvasTexture(canvas);
-        texture.colorSpace = THREE.SRGBColorSpace;
-        texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-        const material = new THREE.SpriteMaterial({
-          map: texture,
-          transparent: true,
-          depthTest: false,
-          toneMapped: false
-        });
-        const sprite = new THREE.Sprite(material);
-        sprite.position.set(x, BOARD_SURFACE_Y + 0.035, z);
-        sprite.scale.set(0.18, 0.18, 1);
-        sprite.renderOrder = 20;
-        boardCoordinateGroup.add(sprite);
-      };
-      for (let i = 0; i < 8; i++) {
-        const filePos = boardToWorld(7, i);
-        const rankPos = boardToWorld(i, 0);
-        makeLabel(files[i], filePos.x, 1.48);
-        makeLabel(String(8 - i), -1.48, rankPos.z);
-      }
-    }
-
-    function setBoardNotationStyle(style) {
-      if (style !== 'gothic' && style !== 'standard') return boardNotationStyle;
-      boardNotationStyle = style;
-      try { localStorage.setItem('wizardChess_boardNotation', style); } catch (e) {}
-      buildBoardCoordinateLabels();
-      return boardNotationStyle;
-    }
-
     function buildChessBoardGrid() {
       const tileH = 0.036;
       const sqGeo = new THREE.BoxGeometry(BOARD_SQ_SIZE * 0.985, tileH, BOARD_SQ_SIZE * 0.985);
@@ -1309,8 +1240,6 @@ export function initWizardChess() {
           boardSquareMeshes.push(sqMesh);
         }
       }
-
-      buildBoardCoordinateLabels();
 
       // Sculpted Golden Border Frame around the 8x8 tiles on top of the Obsidian Altar
       const halfB = 4.0 * BOARD_SQ_SIZE;
@@ -7130,8 +7059,6 @@ export function initWizardChess() {
       getActiveKingThreatAura: () => activeKingThreatAura,
       setBoardStoneTexture: applyBoardStoneTexture,
       getBoardStoneTexture: () => currentBoardStoneLook,
-      setBoardNotationStyle,
-      getBoardNotationStyle: () => boardNotationStyle,
       setPromotionPiece: (type) => {
         if (['queen', 'rook', 'knight', 'bishop'].includes(type)) {
           promotionPreference = type;
