@@ -2152,6 +2152,7 @@ export function initWizardChess() {
       if (overlay) {
         overlay.classList.remove('visible');
       }
+      document.getElementById('status-pill')?.classList.remove('game-over');
     }
 
     let enPassantTarget = null;
