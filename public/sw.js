@@ -9,7 +9,7 @@
 const BUILD_ID = '__BUILD_ID__';
 const CACHE_NAME = `wizard-chess-${BUILD_ID}`;
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
-const HASHED = /\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(?:js|css)$/;
+const HASHED = /\\/assets\\/[^/]+-[A-Za-z0-9_-]{8,}\\.(?:js|css)$/;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -28,12 +28,19 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-function put(request, response) {
-  if (response && response.status === 200 && response.type === 'basic') {
-    const copy = response.clone();
-    caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+/**
+ * Cache a successful same-origin response and resolve with the original
+ * response only after Cache Storage has finished writing its clone. Keeping
+ * the write in the promise chain lets fetch handlers attach it to waitUntil.
+ */
+function cacheResponse(request, response) {
+  if (!response || response.status !== 200 || response.type !== 'basic') {
+    return Promise.resolve(response);
   }
-  return response;
+  return caches.open(CACHE_NAME)
+    .then((cache) => cache.put(request, response.clone()))
+    .catch(() => {})
+    .then(() => response);
 }
 
 self.addEventListener('fetch', (event) => {
@@ -43,25 +50,30 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => put('./index.html', response))
-        .catch(() => caches.match('./index.html'))
-    );
+    const network = fetch(request).then((response) => cacheResponse('./index.html', response));
+    event.waitUntil(network.then(() => undefined).catch(() => undefined));
+    event.respondWith(network.catch(() => caches.match('./index.html')));
     return;
   }
 
   if (HASHED.test(url.pathname)) {
-    event.respondWith(
-      caches.match(request).then((cached) => cached || fetch(request).then((r) => put(request, r)))
-    );
+    const responsePromise = caches.match(request).then((cached) => {
+      if (cached) return cached;
+      return fetch(request).then((response) => cacheResponse(request, response));
+    });
+    event.waitUntil(responsePromise.then(() => undefined).catch(() => undefined));
+    event.respondWith(responsePromise);
     return;
   }
 
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request).then((r) => put(request, r)).catch(() => cached);
-      return cached || network;
-    })
-  );
+  const cached = caches.match(request);
+  const revalidated = fetch(request)
+    .then((response) => cacheResponse(request, response))
+    .catch(() => cached);
+
+  // Attach the revalidation to the fetch event synchronously. A worker may
+  // otherwise be terminated after returning the stale cached response but
+  // before the refreshed model/icon/manifest is written.
+  event.waitUntil(revalidated.then(() => undefined).catch(() => undefined));
+  event.respondWith(cached.then((hit) => hit || revalidated));
 });
