@@ -265,7 +265,7 @@ test('boot: 3D engine, scripted history, menu drawer', async ({ page }) => {
       attackerSquare: secondBoard[0][4]
     };
 
-    return { started, restarted, first, reset, second };
+    return { started, bannerBeforeFallFinished, restarted, first, reset, second };
   });
 
   expect(replay.started).toBe(true);
