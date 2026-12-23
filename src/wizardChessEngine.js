@@ -1013,7 +1013,7 @@ export function initWizardChess() {
         return proceduralBoardTextureCache[presetKey];
       }
 
-      const size = 256;
+      const size = 384;
       const lightCanvas = document.createElement('canvas');
       lightCanvas.width = size;
       lightCanvas.height = size;
