@@ -100,8 +100,12 @@ test('Wizard Chess piece-specific capture styles, audio synthesizers, and checkm
   // 3. Dramatic Checkmate sequence: King falls and lies motionless, victor occupies his square, dynamic zoom
   assert.ok(engineJs.includes('playKingToppleThud'), 'Missing checkmate King topple audio trigger');
   assert.ok(engineJs.includes('stopAllAction'), 'Missing King motionless freeze in checkmate');
-  assert.ok(engineJs.includes('attackerPiece.mesh.position.lerpVectors'), 'Missing victor marching to occupy King square');
-  assert.ok(engineJs.includes('boardState[kingR][kingC] = attackerPiece'), 'Missing victor claiming King board coordinates');
+  assert.ok(engineJs.includes('createCheckmateAttackPlan(homePos, attackerStartPos, 0.36)'), 'Missing safe checkmate attacker approach planner');
+  assert.ok(engineJs.includes('attackerPiece.mesh.position.lerpVectors(attackerStartPos, attackerStandOffPos, approachEase)'), 'Missing attacker stop outside the fallen King pedestal');
+  assert.ok(engineJs.includes("playPieceClip(attackerPiece, 'Attack', false, 0.10)"), 'Missing baked attacker strike animation');
+  assert.ok(engineJs.includes('checkmateState.strikeContactTriggered = true'), 'Missing contact-synchronized King reaction');
+  assert.ok(engineJs.includes('checkmateState.attackerMinSeparation = Math.min('), 'Missing attacker/King clearance telemetry');
+  assert.ok(engineJs.includes('boardState[kingR][kingC] = null'), 'The fallen King must detach visually without replacing the striker on its square');
 });
 
 test('Capture attack phase in stepMove declares atkClipTime and handles all piece types', () => {
@@ -395,7 +399,7 @@ test('Decluttered UI: Main screen contains only vital elements (Turn, Clocks, Un
   // 5. Localization
   assert.ok(i18nTs.includes('menuButton'), 'i18n.ts must define menuButton');
   assert.ok(i18nTs.includes('menuTitle'), 'i18n.ts must define menuTitle');
-  assert.ok(i18nTs.includes('Меню святилища'), 'i18n.ts must provide Russian translation for menuTitle');
+  assert.ok(i18nTs.includes("menuTitle: 'Полное меню'"), 'i18n.ts must provide the explicit Russian full-menu label');
 });
 
 test('Engine lifecycle: dispose() tears down renderer, worker, and listeners; App.tsx calls it on unmount', () => {
@@ -605,14 +609,11 @@ test('Text move entry, Yandex gameplay state, audio gesture unlock and localized
 test('Checkmate fall replay restores the king and attacker before a second choreography', () => {
   const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
   assert.ok(engineJs.includes('const replayData = checkmateState.replay;'), 'replay data must persist after the first king fall');
-  assert.ok(engineJs.includes('boardState[saved.kingR][saved.kingC] = saved.kingPiece;'), 'replay must restore the fallen king to the board state');
-  assert.ok(engineJs.includes('saved.kingPiece.mesh.quaternion.identity();'), 'replay must reset the fallen king transform');
+  assert.ok(engineJs.includes('boardState[replayData.kingR][replayData.kingC] = replayData.kingPiece;'), 'replay must restore the fallen king to the board state');
+  assert.ok(engineJs.includes('replayData.kingPiece.mesh.quaternion.identity();'), 'replay must reset the fallen king transform');
   assert.ok(engineJs.includes('attackerPiece = replayData.attackerPiece;'), 'replay must reuse the original checkmating attacker');
-  assert.ok(engineJs.includes("attackerToR = lastMove ? lastMove.toR"), "replay must remember the attacker's actual post-move square");
-  assert.ok(engineJs.includes("boardState[saved.attackerToR][saved.attackerToC] = saved.attackerPiece;"), "replay must restore the attacker on its post-move square");
-  const attackerSquareClear = engineJs.indexOf('boardState[replay.attackerToR][replay.attackerToC] = null;');
-  const kingSquareOccupy = engineJs.indexOf('boardState[kingR][kingC] = attackerPiece;', attackerSquareClear);
-  assert.ok(attackerSquareClear >= 0 && kingSquareOccupy > attackerSquareClear, "the attacker must leave its original square before occupying the fallen King square");
+  assert.ok(engineJs.includes('boardState[replayData.attackerToR][replayData.attackerToC] = replayData.attackerPiece;'), 'replay must restore the attacker on its actual post-move square');
+  assert.ok(engineJs.includes('attackerPiece.mesh.position.copy(attackerStandOffPos)'), false, 'attacker should not be snapped through the King during replay');
   assert.ok(engineJs.includes('activeMoveTweens.indexOf(checkmateState.tween)'), 'replay must stop an earlier fall tween before restarting');
   assert.ok(engineJs.includes('checkmateState.replay = null;'), 'new games must clear stale replay state');
   assert.ok(engineJs.includes('pieceTints = {'), 'piece models must have controlled per-type visual differentiation');
