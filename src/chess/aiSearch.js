@@ -206,9 +206,15 @@ function quiescence(state, alpha, beta, qdepth, checkExtensions = 0) {
   nodeCount++;
   if (checkAbort()) return 0;
   const inCheck = isKingInCheck(state, state.turn);
+  // Terminal positions must be recognized before stand-pat, beta cutoffs or
+  // quiescence depth limits. Otherwise a stalemate at the horizon is assigned
+  // a material score instead of a draw (and a bounded checking line can hide
+  // checkmate).
+  const legal = legalMoves(state);
+  if (legal.length === 0) return inCheck ? -MATE_SCORE + qdepth : 0;
+
   // Quiet check evasions can reach the fifty-move threshold inside
-  // quiescence; negamax's draw check does not run again on this path. A
-  // checkmated position still takes precedence over a claimable draw.
+  // quiescence; negamax's draw check does not run again on this path.
   if (state.halfmove >= 100 && !inCheck) return 0;
   const standPat = evaluate(state);
 
@@ -221,12 +227,10 @@ function quiescence(state, alpha, beta, qdepth, checkExtensions = 0) {
     if (standPat > alpha) alpha = standPat;
   } else if (checkExtensions >= MAX_QUIESCENCE_CHECK_EXTENSIONS) {
     // Bound checking sequences (including perpetual checks) while still
-    // avoiding a false mate score or a stand-pat beta cutoff.
+    // preserving the terminal-position check above.
     return standPat;
   }
 
-  const legal = legalMoves(state);
-  if (inCheck && legal.length === 0) return -MATE_SCORE + qdepth;
   if (state.halfmove >= 100) return 0;
 
   const candidates = inCheck
