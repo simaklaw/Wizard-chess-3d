@@ -32,3 +32,16 @@ test('relative-pin detector rejects a defended rook when the pinner is exchanged
     target.r === 0 && target.c === 0 && target.type === 'r'
   ), false, 'Rxa8 is met by Bxa8, so the exchange does not win material');
 });
+
+test('relative-pin detector keeps a profitable queen win after the pinner is recaptured', () => {
+  const state = fenToState('q6k/1b6/8/8/n7/8/8/R6K w - - 0 1');
+  const pins = findRelativePins(state, 'w');
+  const pin = pins.find(({ piece, pinner, target }) =>
+    piece.r === 4 && piece.c === 0 && piece.type === 'n' &&
+    pinner.r === 7 && pinner.c === 0 && pinner.type === 'r' &&
+    target.r === 0 && target.c === 0 && target.type === 'q'
+  );
+
+  assert.ok(pin, 'Na4 should be recognized as shielding Qa8 from Ra1');
+  assert.equal(pin.minMaterialGain, 4, 'Rxa8 Bxa8 wins a queen for a rook');
+});
