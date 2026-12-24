@@ -232,3 +232,15 @@ test('PVS preserves the full-window result while reducing search nodes', () => {
     `PVS should visit fewer nodes (${optimized.nodes} optimized vs ${reference.nodes} reference)`
   );
 });
+
+
+test('quiescence scores the fifty-move draw before the repeated-check safety cap', () => {
+  // Start in check at the 100-halfmove threshold and simulate a bounded
+  // checking sequence. The terminal-position check must still take precedence,
+  // but a non-mated checked side is entitled to claim the draw.
+  const checked = fenToState('k7/8/8/8/8/2b5/8/R3K3 w - - 100 1');
+  assert.equal(rulesIsKingInCheck(checked, 'w'), true);
+  assert.ok(legalMoves(checked).length > 0);
+  const result = searchQuiescence(checked, { checkExtensions: 4 });
+  assert.equal(result.score, 0, 'fifty-move draw must not be bypassed by the check-extension cap');
+});
