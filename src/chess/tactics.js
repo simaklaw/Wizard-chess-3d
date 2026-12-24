@@ -49,3 +49,45 @@ export function findForkMoves(state, color = state.turn) {
 
   return forks;
 }
+
+/**
+ * Finds forks for which the opponent cannot save both targets with one reply.
+ * After every legal reply, at least one original target must still be a legal
+ * capture by the moved piece. This is a forcing-capture check, not a complete
+ * material evaluation: it does not yet account for recaptures after the
+ * target is taken.
+ */
+export function findForcingForkMoves(state, color = state.turn) {
+  if (!state || color !== state.turn || (color !== 'w' && color !== 'b')) return [];
+
+  const enemy = color === 'w' ? 'b' : 'w';
+  const forcingForks = [];
+
+  for (const fork of findForkMoves(state, color)) {
+    const afterFork = makeMove(state, fork.move);
+    const replies = legalMoves(afterFork);
+    if (replies.length === 0) continue;
+
+    const survivesEveryReply = replies.every((reply) => {
+      const afterReply = makeMove(afterFork, reply);
+      const attacker = afterReply.board[fork.move.to.r][fork.move.to.c];
+      if (!attacker || attacker.color !== color) return false;
+
+      const legalCaptures = legalMoves(afterReply);
+      return fork.targets.some((target) => {
+        const targetPiece = afterReply.board[target.r][target.c];
+        return targetPiece?.color === enemy &&
+          legalCaptures.some((candidate) =>
+            candidate.from.r === fork.move.to.r &&
+            candidate.from.c === fork.move.to.c &&
+            candidate.to.r === target.r &&
+            candidate.to.c === target.c
+          );
+      });
+    });
+
+    if (survivesEveryReply) forcingForks.push(fork);
+  }
+
+  return forcingForks;
+}
