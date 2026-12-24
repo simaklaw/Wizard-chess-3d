@@ -259,51 +259,63 @@ export function findRelativePins(state, color = state.turn) {
 
       for (const { dr, dc, sliders } of directions) {
         if (!sliders.includes(pinner.type)) continue;
-        const candidateR = pr + dr;
-        const candidateC = pc + dc;
-        const targetR = pr + dr * 2;
-        const targetC = pc + dc * 2;
-        if (candidateR < 0 || candidateR > 7 || candidateC < 0 || candidateC > 7 ||
-            targetR < 0 || targetR > 7 || targetC < 0 || targetC > 7) continue;
+        let r = pr + dr;
+        let c = pc + dc;
+        let blocker = null;
+        let candidateR = -1;
+        let candidateC = -1;
 
-        const blocker = state.board[candidateR][candidateC];
-        const target = state.board[targetR][targetC];
-        if (!blocker || blocker.color !== enemy || !target || target.color !== enemy ||
-            (PIECE_VALUES[target.type] || 0) <= (PIECE_VALUES[blocker.type] || 0) ||
-            target.type === 'k') continue;
+        while (r >= 0 && r < 8 && c >= 0 && c < 8) {
+          const piece = state.board[r][c];
+          if (piece) {
+            if (!blocker) {
+              if (piece.color !== enemy || piece.type === 'k') break;
+              blocker = piece;
+              candidateR = r;
+              candidateC = c;
+            } else {
+              if (piece.color !== enemy || piece.type === 'k' ||
+                  (PIECE_VALUES[piece.type] || 0) <= (PIECE_VALUES[blocker.type] || 0)) break;
+              const targetR = r;
+              const targetC = c;
+              const key = [pr, pc, candidateR, candidateC, targetR, targetC].join(':');
+              if (!seen.has(key)) {
+                for (const exposingMove of enemyMoves) {
+                  if (exposingMove.from.r !== candidateR || exposingMove.from.c !== candidateC) continue;
+                  const afterMove = makeMove(enemyState, exposingMove);
+                  const stillTarget = afterMove.board[targetR][targetC];
+                  if (!stillTarget || stillTarget.color !== enemy || stillTarget.type !== piece.type) continue;
 
-        const key = [pr, pc, candidateR, candidateC, targetR, targetC].join(':');
-        if (seen.has(key)) continue;
+                  const capture = legalMoves(afterMove).find((move) =>
+                    move.from.r === pr && move.from.c === pc &&
+                    move.to.r === targetR && move.to.c === targetC
+                  );
+                  if (!capture) continue;
 
-        for (const exposingMove of enemyMoves) {
-          if (exposingMove.from.r !== candidateR || exposingMove.from.c !== candidateC) continue;
-          const afterMove = makeMove(enemyState, exposingMove);
-          const stillTarget = afterMove.board[targetR][targetC];
-          if (!stillTarget || stillTarget.color !== enemy || stillTarget.type !== target.type) continue;
+                  const afterCapture = makeMove(afterMove, capture);
+                  const recaptured = legalMoves(afterCapture).some((move) =>
+                    move.to.r === targetR && move.to.c === targetC
+                  );
+                  const gain = (PIECE_VALUES[piece.type] || 0) -
+                    (recaptured ? (PIECE_VALUES[pinner.type] || 0) : 0);
+                  if (gain <= 0) continue;
 
-          const capture = legalMoves(afterMove).find((move) =>
-            move.from.r === pr && move.from.c === pc &&
-            move.to.r === targetR && move.to.c === targetC
-          );
-          if (!capture) continue;
-
-          const afterCapture = makeMove(afterMove, capture);
-          const recaptured = legalMoves(afterCapture).some((move) =>
-            move.to.r === targetR && move.to.c === targetC
-          );
-          const gain = (PIECE_VALUES[target.type] || 0) -
-            (recaptured ? (PIECE_VALUES[pinner.type] || 0) : 0);
-          if (gain <= 0) continue;
-
-          pins.push({
-            piece: { r: candidateR, c: candidateC, type: blocker.type, color: blocker.color },
-            pinner: { r: pr, c: pc, type: pinner.type, color: pinner.color },
-            target: { r: targetR, c: targetC, type: target.type, color: target.color },
-            exposingMove,
-            minMaterialGain: gain,
-          });
-          seen.add(key);
-          break;
+                  pins.push({
+                    piece: { r: candidateR, c: candidateC, type: blocker.type, color: blocker.color },
+                    pinner: { r: pr, c: pc, type: pinner.type, color: pinner.color },
+                    target: { r: targetR, c: targetC, type: piece.type, color: piece.color },
+                    exposingMove,
+                    minMaterialGain: gain,
+                  });
+                  seen.add(key);
+                  break;
+                }
+              }
+              break;
+            }
+          }
+          r += dr;
+          c += dc;
         }
       }
     }
