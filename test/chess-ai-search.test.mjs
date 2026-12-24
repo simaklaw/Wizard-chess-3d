@@ -218,8 +218,8 @@ test('quiescence recognizes checkmate instead of evaluating a checked king', () 
 
 test('PVS preserves the full-window result while reducing search nodes', () => {
   const state = fenToState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
-  const reference = searchBestMove(state, { depth: 3, jitter: 0, pvs: false });
-  const optimized = searchBestMove(state, { depth: 3, jitter: 0, pvs: true });
+  const reference = searchBestMove(state, { depth: 4, jitter: 0, pvs: false });
+  const optimized = searchBestMove(state, { depth: 4, jitter: 0, pvs: true });
 
   const toUci = (move) => 'abcdefgh'[move.from.c] + String(8 - move.from.r) +
     'abcdefgh'[move.to.c] + String(8 - move.to.r) + (move.promotion || '');
