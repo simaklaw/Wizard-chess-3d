@@ -221,3 +221,93 @@ export function findAbsolutePins(state, color = state.turn) {
 
   return pins;
 }
+
+
+/**
+ * Finds relative pins against more valuable enemy pieces.
+ *
+ * A candidate must shield a higher-value enemy piece from a friendly rook,
+ * bishop, or queen. The detector then tries every legal move of that blocker
+ * and requires the pinner to have a legal capture of the exposed target.
+ * The reported gain accounts for one immediate legal recapture of the pinner;
+ * this is a conservative tactical indicator, not a full exchange search.
+ */
+export function findRelativePins(state, color = state.turn) {
+  if (!state || color !== state.turn || (color !== 'w' && color !== 'b') ||
+      !Array.isArray(state.board)) return [];
+
+  const enemy = color === 'w' ? 'b' : 'w';
+  const enemyState = { ...state, turn: enemy };
+  const enemyMoves = legalMoves(enemyState);
+  const directions = [
+    { dr: -1, dc: 0, sliders: ['r', 'q'] },
+    { dr: 1, dc: 0, sliders: ['r', 'q'] },
+    { dr: 0, dc: -1, sliders: ['r', 'q'] },
+    { dr: 0, dc: 1, sliders: ['r', 'q'] },
+    { dr: -1, dc: -1, sliders: ['b', 'q'] },
+    { dr: -1, dc: 1, sliders: ['b', 'q'] },
+    { dr: 1, dc: -1, sliders: ['b', 'q'] },
+    { dr: 1, dc: 1, sliders: ['b', 'q'] },
+  ];
+  const pins = [];
+  const seen = new Set();
+
+  for (let pr = 0; pr < 8; pr++) {
+    for (let pc = 0; pc < 8; pc++) {
+      const pinner = state.board[pr][pc];
+      if (!pinner || pinner.color !== color || !['r', 'b', 'q'].includes(pinner.type)) continue;
+
+      for (const { dr, dc, sliders } of directions) {
+        if (!sliders.includes(pinner.type)) continue;
+        const candidateR = pr + dr;
+        const candidateC = pc + dc;
+        const targetR = pr + dr * 2;
+        const targetC = pc + dc * 2;
+        if (candidateR < 0 || candidateR > 7 || candidateC < 0 || candidateC > 7 ||
+            targetR < 0 || targetR > 7 || targetC < 0 || targetC > 7) continue;
+
+        const blocker = state.board[candidateR][candidateC];
+        const target = state.board[targetR][targetC];
+        if (!blocker || blocker.color !== enemy || !target || target.color !== enemy ||
+            (PIECE_VALUES[target.type] || 0) <= (PIECE_VALUES[blocker.type] || 0) ||
+            target.type === 'k') continue;
+
+        const key = [pr, pc, candidateR, candidateC, targetR, targetC].join(':');
+        if (seen.has(key)) continue;
+
+        for (const exposingMove of enemyMoves) {
+          if (exposingMove.from.r !== candidateR || exposingMove.from.c !== candidateC) continue;
+          const afterMove = makeMove(enemyState, exposingMove);
+          const stillTarget = afterMove.board[targetR][targetC];
+          if (!stillTarget || stillTarget.color !== enemy || stillTarget.type !== target.type) continue;
+
+          const capture = legalMoves(afterMove).find((move) =>
+            move.from.r === pr && move.from.c === pc &&
+            move.to.r === targetR && move.to.c === targetC
+          );
+          if (!capture) continue;
+
+          const afterCapture = makeMove(afterMove, capture);
+          const recaptured = legalMoves(afterCapture).some((move) =>
+            move.to.r === targetR && move.to.c === targetC
+          );
+          const gain = (PIECE_VALUES[target.type] || 0) -
+            (recaptured ? (PIECE_VALUES[pinner.type] || 0) : 0);
+          if (gain <= 0) continue;
+
+          pins.push({
+            piece: { r: candidateR, c: candidateC, type: blocker.type, color: blocker.color },
+            pinner: { r: pr, c: pc, type: pinner.type, color: pinner.color },
+            target: { r: targetR, c: targetC, type: target.type, color: target.color },
+            exposingMove,
+            minMaterialGain: gain,
+          });
+          seen.add(key);
+          break;
+        }
+      }
+    }
+  }
+
+  return pins;
+}
