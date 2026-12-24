@@ -22,3 +22,13 @@ test('relative-pin detector rejects a line whose target is not more valuable tha
     piece.r === 4 && piece.c === 0 && piece.type === 'n'
   ), false, 'A knight is not relatively pinned to an equal-value bishop');
 });
+
+test('relative-pin detector rejects a defended rook when the pinner is exchanged for it', () => {
+  const state = fenToState('r6k/1b6/8/8/n7/8/8/R6K w - - 0 1');
+  const pins = findRelativePins(state, 'w');
+
+  assert.equal(pins.some(({ piece, target }) =>
+    piece.r === 4 && piece.c === 0 && piece.type === 'n' &&
+    target.r === 0 && target.c === 0 && target.type === 'r'
+  ), false, 'Rxa8 is met by Bxa8, so the exchange does not win material');
+});
