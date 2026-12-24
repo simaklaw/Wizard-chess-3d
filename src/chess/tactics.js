@@ -221,3 +221,105 @@ export function findAbsolutePins(state, color = state.turn) {
 
   return pins;
 }
+
+
+/**
+ * Finds relative pins against more valuable enemy pieces.
+ *
+ * A candidate must shield a higher-value enemy piece from a friendly rook,
+ * bishop, or queen. The detector then tries every legal move of that blocker
+ * and requires the pinner to have a legal capture of the exposed target.
+ * The reported gain accounts for one immediate legal recapture of the pinner;
+ * this is a conservative tactical indicator, not a full exchange search.
+ */
+export function findRelativePins(state, color = state.turn) {
+  if (!state || color !== state.turn || (color !== 'w' && color !== 'b') ||
+      !Array.isArray(state.board)) return [];
+
+  const enemy = color === 'w' ? 'b' : 'w';
+  const enemyState = { ...state, turn: enemy };
+  const enemyMoves = legalMoves(enemyState);
+  const directions = [
+    { dr: -1, dc: 0, sliders: ['r', 'q'] },
+    { dr: 1, dc: 0, sliders: ['r', 'q'] },
+    { dr: 0, dc: -1, sliders: ['r', 'q'] },
+    { dr: 0, dc: 1, sliders: ['r', 'q'] },
+    { dr: -1, dc: -1, sliders: ['b', 'q'] },
+    { dr: -1, dc: 1, sliders: ['b', 'q'] },
+    { dr: 1, dc: -1, sliders: ['b', 'q'] },
+    { dr: 1, dc: 1, sliders: ['b', 'q'] },
+  ];
+  const pins = [];
+  const seen = new Set();
+
+  for (let pr = 0; pr < 8; pr++) {
+    for (let pc = 0; pc < 8; pc++) {
+      const pinner = state.board[pr][pc];
+      if (!pinner || pinner.color !== color || !['r', 'b', 'q'].includes(pinner.type)) continue;
+
+      for (const { dr, dc, sliders } of directions) {
+        if (!sliders.includes(pinner.type)) continue;
+        let r = pr + dr;
+        let c = pc + dc;
+        let blocker = null;
+        let candidateR = -1;
+        let candidateC = -1;
+
+        while (r >= 0 && r < 8 && c >= 0 && c < 8) {
+          const piece = state.board[r][c];
+          if (piece) {
+            if (!blocker) {
+              if (piece.color !== enemy || piece.type === 'k') break;
+              blocker = piece;
+              candidateR = r;
+              candidateC = c;
+            } else {
+              if (piece.color !== enemy || piece.type === 'k' ||
+                  (PIECE_VALUES[piece.type] || 0) <= (PIECE_VALUES[blocker.type] || 0)) break;
+              const targetR = r;
+              const targetC = c;
+              const key = [pr, pc, candidateR, candidateC, targetR, targetC].join(':');
+              if (!seen.has(key)) {
+                for (const exposingMove of enemyMoves) {
+                  if (exposingMove.from.r !== candidateR || exposingMove.from.c !== candidateC) continue;
+                  const afterMove = makeMove(enemyState, exposingMove);
+                  const stillTarget = afterMove.board[targetR][targetC];
+                  if (!stillTarget || stillTarget.color !== enemy || stillTarget.type !== piece.type) continue;
+
+                  const capture = legalMoves(afterMove).find((move) =>
+                    move.from.r === pr && move.from.c === pc &&
+                    move.to.r === targetR && move.to.c === targetC
+                  );
+                  if (!capture) continue;
+
+                  const afterCapture = makeMove(afterMove, capture);
+                  const recaptured = legalMoves(afterCapture).some((move) =>
+                    move.to.r === targetR && move.to.c === targetC
+                  );
+                  const gain = (PIECE_VALUES[piece.type] || 0) -
+                    (recaptured ? (PIECE_VALUES[pinner.type] || 0) : 0);
+                  if (gain <= 0) continue;
+
+                  pins.push({
+                    piece: { r: candidateR, c: candidateC, type: blocker.type, color: blocker.color },
+                    pinner: { r: pr, c: pc, type: pinner.type, color: pinner.color },
+                    target: { r: targetR, c: targetC, type: piece.type, color: piece.color },
+                    exposingMove,
+                    minMaterialGain: gain,
+                  });
+                  seen.add(key);
+                  break;
+                }
+              }
+              break;
+            }
+          }
+          r += dr;
+          c += dc;
+        }
+      }
+    }
+  }
+
+  return pins;
+}
