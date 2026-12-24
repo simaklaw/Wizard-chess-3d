@@ -144,11 +144,41 @@ export function moveOrderScore(state, move) {
 }
 
 /** Sorts moves best-first (captures/promotions ahead of quiet moves). */
-export function orderMoves(state, moves) {
+const moveKey = (state, move) => `${state.turn}:${move.from.r},${move.from.c}-${move.to.r},${move.to.c}:${move.promotion || ''}`;
+
+let killerMoves = new Map();
+let historyScores = new Map();
+
+function searchMoveOrderScore(state, move, ply) {
+  const tactical = moveOrderScore(state, move);
+  if (tactical > 0) return tactical;
+
+  const key = moveKey(state, move);
+  const killers = killerMoves.get(ply) || [];
+  const killerIndex = killers.indexOf(key);
+  if (killerIndex === 0) return 50000;
+  if (killerIndex === 1) return 40000;
+  return historyScores.get(key) || 0;
+}
+
+/** Sorts captures/promotions first, then killer and historically useful quiet moves. */
+export function orderMoves(state, moves, ply = 0) {
   return moves
-    .map((m) => ({ m, s: moveOrderScore(state, m) }))
+    .map((m) => ({ m, s: searchMoveOrderScore(state, m, ply) }))
     .sort((a, b) => b.s - a.s)
     .map((entry) => entry.m);
+}
+
+function recordQuietCutoff(state, move, depth, ply) {
+  if (moveOrderScore(state, move) > 0) return;
+  const key = moveKey(state, move);
+  const previous = killerMoves.get(ply) || [];
+  if (previous[0] !== key) {
+    killerMoves.set(ply, [key, ...previous.filter((candidate) => candidate !== key)].slice(0, 2));
+  }
+  // Saturated depth-squared history bonus avoids unbounded growth while
+  // rewarding quiet moves that repeatedly cause useful beta cutoffs.
+  historyScores.set(key, Math.min(30000, (historyScores.get(key) || 0) + depth * depth * 16));
 }
 
 const MAX_CHECK_EXTENSION_PLY = 10;
@@ -160,6 +190,7 @@ let aborted = false;
 let abortable = false; // depth 1 must always finish so there is always a move
 let repetitionCounts = new Map();
 let pathCounts = new Map();
+let pvsEnabled = true;
 
 const REPETITION_CHECK_PLY = 6; // keys are costly: only the first plies can repeat meaningfully
 
@@ -261,17 +292,34 @@ function negamax(state, depth, alpha, beta, ply) {
     if (depth <= 0) {
       return quiescence(state, alpha, beta, 0);
     }
-    const moves = orderMoves(state, legalMoves(state));
+    const moves = orderMoves(state, legalMoves(state), ply);
     if (moves.length === 0) {
       return isKingInCheck(state, state.turn) ? -MATE_SCORE + ply : 0;
     }
     let best = -Infinity;
+    let moveIndex = 0;
     for (const m of moves) {
-      const score = -negamax(makeMove(state, m), depth - 1, -beta, -alpha, ply + 1);
+      const child = makeMove(state, m);
+      let score;
+      if (pvsEnabled && moveIndex > 0) {
+        // Principal Variation Search: after the first (most promising) move,
+        // test alternatives with a null window. Re-search only when a move
+        // improves alpha without already cutting off at beta.
+        score = -negamax(child, depth - 1, -alpha - 1, -alpha, ply + 1);
+        if (!aborted && score > alpha && score < beta) {
+          score = -negamax(child, depth - 1, -beta, -alpha, ply + 1);
+        }
+      } else {
+        score = -negamax(child, depth - 1, -beta, -alpha, ply + 1);
+      }
       if (aborted) return 0;
       if (score > best) best = score;
       if (best > alpha) alpha = best;
-      if (alpha >= beta) break;
+      if (alpha >= beta) {
+        recordQuietCutoff(state, m, depth, ply);
+        break;
+      }
+      moveIndex++;
     }
     return best;
   } finally {
@@ -288,7 +336,7 @@ function negamax(state, depth, alpha, beta, ply) {
  *
  * @param {object} state - core rules state (see src/chess/rules.js).
  * @param {{depth?: number, jitter?: number, nodeLimit?: number, timeLimitMs?: number,
- *          repetitionCounts?: Record<string, number>, repetitionKeys?: string[]}} options
+ *          pvs?: boolean, repetitionCounts?: Record<string, number>, repetitionKeys?: string[]}} options
  *   `repetitionCounts` contains historical occurrence counts by position key.
  *   A position scores as a draw only when history plus this search line reaches
  *   the official threefold threshold. Legacy `repetitionKeys` are treated as
@@ -301,9 +349,12 @@ function negamax(state, depth, alpha, beta, ply) {
 export function searchBestMove(state, options = {}) {
   const maxDepth = Math.max(1, Math.min(6, Number(options.depth) || 3));
   const jitter = Number(options.jitter) || 0;
+  pvsEnabled = options.pvs !== false;
   nodeLimit = Number(options.nodeLimit) || DEFAULT_NODE_LIMIT;
   deadline = options.timeLimitMs > 0 ? Date.now() + Number(options.timeLimitMs) : Infinity;
   repetitionCounts = new Map();
+  killerMoves = new Map();
+  historyScores = new Map();
   if (options.repetitionCounts && typeof options.repetitionCounts === 'object' && !Array.isArray(options.repetitionCounts)) {
     for (const [key, count] of Object.entries(options.repetitionCounts)) {
       if (typeof key === 'string' && Number.isInteger(count) && count > 0) repetitionCounts.set(key, count);
