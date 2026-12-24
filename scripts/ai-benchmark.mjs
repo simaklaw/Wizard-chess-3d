@@ -100,5 +100,63 @@ const report = {
   passed: results.filter((item) => item.passed).length,
   total: results.length,
 };
-console.log(JSON.stringify(report, null, 2));
 if (report.passed !== report.total) process.exitCode = 1;
+
+// Compare the actual search profiles against the same positions. This is a
+// repeatable behavior/performance probe, not an Elo estimate. The beginner
+// row measures its search path only (the UI engine deliberately injects
+// random legal moves 28% of the time); novice is intentionally random-only.
+const searchProfiles = [
+  { id: 'beginner-search-path', depth: 1, jitter: 32 },
+  { id: 'intermediate', depth: 2, jitter: 10, timeLimitMs: 600 },
+  { id: 'advanced', depth: 3, jitter: 3, timeLimitMs: 1200 },
+  { id: 'master', depth: 4, jitter: 0, timeLimitMs: 1500 },
+  { id: 'legend', depth: 5, jitter: 0, timeLimitMs: 2500 },
+];
+
+const profileCases = [
+  cases.find((entry) => entry.name === 'mate-in-one'),
+  cases.find((entry) => entry.name === 'poisoned-pawn'),
+  cases.find((entry) => entry.name === 'avoid-back-rank-mate'),
+  cases.find((entry) => entry.name === 'quiet-check-evasion'),
+];
+
+const profileRuns = [];
+for (const profile of searchProfiles) {
+  for (const entry of profileCases) {
+    const state = fenToState(entry.fen);
+    const started = performance.now();
+    const result = searchBestMove(state, {
+      ...profile,
+      nodeLimit: 150000,
+    });
+    const elapsedMs = Math.round((performance.now() - started) * 100) / 100;
+    const legal = Boolean(result.move) && legalMoves(state).some((candidate) =>
+      toUci(candidate) === toUci(result.move));
+    const passed = legal && (
+      entry.name !== 'mate-in-one' || toUci(result.move) === 'e1e8'
+    ) && (
+      entry.name !== 'quiet-check-evasion' ||
+      !isKingInCheck(makeMove(state, result.move), state.turn)
+    );
+    profileRuns.push({
+      profile: profile.id,
+      position: entry.name,
+      passed,
+      bestMove: toUci(result.move),
+      scoreCp: result.score,
+      completedDepth: result.depth,
+      nodes: result.nodes,
+      elapsedMs,
+    });
+  }
+}
+
+report.profileMatrix = {
+  note: 'Same four positions for each search-based tier. Beginner excludes its intentional 28% random-move branch; novice is random-only and is not a search profile.',
+  runs: profileRuns,
+  passed: profileRuns.filter((item) => item.passed).length,
+  total: profileRuns.length,
+};
+if (report.profileMatrix.passed !== report.profileMatrix.total) process.exitCode = 1;
+console.log(JSON.stringify(report, null, 2));
