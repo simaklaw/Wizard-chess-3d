@@ -9,9 +9,9 @@ const typeMap = { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', ki
 
 function readScenarios() {
   const scenarios = [];
-  const blockPattern = /id: '([^']+)'[\\s\\S]*?playerColor: '([wb])'[\\s\\S]*?par: (\\d+)[\\s\\S]*?pieces: \\[([\\s\\S]*?)\\n    \\]/g;
+  const blockPattern = /id: '([^']+)'[\s\S]*?playerColor: '([wb])'[\s\S]*?par: (\d+)[\s\S]*?pieces: \[([\s\S]*?)\n    \]/g;
   for (const match of source.matchAll(blockPattern)) {
-    const pieces = [...match[4].matchAll(/\\{ type: '(pawn|knight|bishop|rook|queen|king)', color: '([wb])', r: (\\d+), c: (\\d+) \\}/g)]
+    const pieces = [...match[4].matchAll(/\{ type: '(pawn|knight|bishop|rook|queen|king)', color: '([wb])', r: (\d+), c: (\d+) \}/g)]
       .map((piece) => ({ type: typeMap[piece[1]], color: piece[2], r: Number(piece[3]), c: Number(piece[4]) }));
     scenarios.push({ id: match[1], playerColor: match[2], par: Number(match[3]), pieces });
   }
