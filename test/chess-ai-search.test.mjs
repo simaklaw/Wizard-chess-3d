@@ -214,3 +214,21 @@ test('quiescence recognizes checkmate instead of evaluating a checked king', () 
   assert.equal(result.score, -MATE_SCORE);
   assert.equal(result.nodes, 1);
 });
+
+
+test('PVS preserves the full-window result while reducing search nodes', () => {
+  const state = fenToState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+  const reference = searchBestMove(state, { depth: 3, jitter: 0, pvs: false });
+  const optimized = searchBestMove(state, { depth: 3, jitter: 0, pvs: true });
+
+  const toUci = (move) => 'abcdefgh'[move.from.c] + String(8 - move.from.r) +
+    'abcdefgh'[move.to.c] + String(8 - move.to.r) + (move.promotion || '');
+
+  assert.equal(optimized.depth, reference.depth, 'both searches must complete the same depth');
+  assert.equal(toUci(optimized.move), toUci(reference.move), 'PVS must preserve the selected best move');
+  assert.equal(optimized.score, reference.score, 'PVS must preserve the evaluated score');
+  assert.ok(
+    optimized.nodes < reference.nodes,
+    `PVS should visit fewer nodes (${optimized.nodes} optimized vs ${reference.nodes} reference)`
+  );
+});
