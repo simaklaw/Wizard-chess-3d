@@ -57,6 +57,39 @@ export const MATE_IN_ONE_PUZZLES: PuzzleScenario[] = [
       { type: 'king', color: 'b', r: 0, c: 0 },
       { type: 'queen', color: 'b', r: 5, c: 3 }
     ]
+  },
+  {
+    // Qb7# — the queen is protected by the king on c6.
+    id: 'queen-mate-corner-a8',
+    playerColor: 'w',
+    par: 1,
+    pieces: [
+      { type: 'king', color: 'w', r: 2, c: 2 },
+      { type: 'queen', color: 'w', r: 2, c: 1 },
+      { type: 'king', color: 'b', r: 0, c: 0 }
+    ]
+  },
+  {
+    // Qg7# — mirrored corner mate, protected by the king on f6.
+    id: 'queen-mate-corner-h8',
+    playerColor: 'w',
+    par: 1,
+    pieces: [
+      { type: 'king', color: 'w', r: 2, c: 5 },
+      { type: 'queen', color: 'w', r: 2, c: 6 },
+      { type: 'king', color: 'b', r: 0, c: 7 }
+    ]
+  },
+  {
+    // Qb2# — the black king is trapped against the lower-left corner.
+    id: 'queen-mate-corner-a1',
+    playerColor: 'w',
+    par: 1,
+    pieces: [
+      { type: 'king', color: 'w', r: 5, c: 2 },
+      { type: 'queen', color: 'w', r: 5, c: 1 },
+      { type: 'king', color: 'b', r: 7, c: 0 }
+    ]
   }
 ];
 

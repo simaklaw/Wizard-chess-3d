@@ -50,7 +50,7 @@ function hasForcedMateInTwo(state, color) {
 
 test('Every curated puzzle has a legal, non-overlapping position with exactly one king per side', () => {
   const scenarios = readScenarios();
-  assert.equal(scenarios.length, 5, 'all five currently curated puzzles must be parsed');
+  assert.equal(scenarios.length, 8, 'all eight currently curated puzzles must be parsed');
   for (const scenario of scenarios) {
     const state = toState(scenario);
     for (const color of ['w', 'b']) {
