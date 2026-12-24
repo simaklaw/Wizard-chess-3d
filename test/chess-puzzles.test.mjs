@@ -19,13 +19,22 @@ test('Chess puzzles: curated scenarios (mate in 1 and mate in 2) are self-consis
   assert.ok(pz.includes('wizard_chess_puzzles_solved'), 'solved progress must persist');
   assert.ok(pz.includes('export function loadSolvedPuzzles'), 'loader helper must exist');
   assert.ok(pz.includes('export function markPuzzleSolved'), 'solver helper must exist');
-  for (const id of ['pawn-backrank-white', 'queen-backrank-white', 'queen-takes-black', 'king-queen-corner', 'king-queen-back']) {
+  for (const id of [
+    'pawn-backrank-white',
+    'queen-backrank-white',
+    'queen-takes-black',
+    'queen-mate-corner-a8',
+    'queen-mate-corner-h8',
+    'queen-mate-corner-a1',
+    'king-queen-corner',
+    'king-queen-back'
+  ]) {
     assert.ok(pz.includes("id: '" + id + "'"), 'puzzle ' + id + ' must exist');
   }
-  assert.ok(pz.split('par: 1').length - 1 === 3, 'three mate-in-1 puzzles');
-  assert.ok(pz.split('par: 2').length - 1 === 2, 'two mate-in-2 puzzles');
+  assert.equal(pz.split('par: 1').length - 1, 6, 'six mate-in-1 puzzles');
+  assert.equal(pz.split('par: 2').length - 1, 2, 'two mate-in-2 puzzles');
   const kings = (pz.match(/type: 'king'/g) || []).length;
-  assert.ok(kings >= 10, 'every puzzle needs both kings, got ' + kings + ' across puzzles');
+  assert.ok(kings >= 16, 'every puzzle needs both kings, got ' + kings + ' across puzzles');
 });
 
 test('Chess puzzles: drawer UI, wiring, styles and bilingual i18n', () => {
