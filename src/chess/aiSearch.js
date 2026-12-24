@@ -144,11 +144,41 @@ export function moveOrderScore(state, move) {
 }
 
 /** Sorts moves best-first (captures/promotions ahead of quiet moves). */
-export function orderMoves(state, moves) {
+const moveKey = (state, move) => `${state.turn}:${move.from.r},${move.from.c}-${move.to.r},${move.to.c}:${move.promotion || ''}`;
+
+let killerMoves = new Map();
+let historyScores = new Map();
+
+function searchMoveOrderScore(state, move, ply) {
+  const tactical = moveOrderScore(state, move);
+  if (tactical > 0) return tactical;
+
+  const key = moveKey(state, move);
+  const killers = killerMoves.get(ply) || [];
+  const killerIndex = killers.indexOf(key);
+  if (killerIndex === 0) return 50000;
+  if (killerIndex === 1) return 40000;
+  return historyScores.get(key) || 0;
+}
+
+/** Sorts captures/promotions first, then killer and historically useful quiet moves. */
+export function orderMoves(state, moves, ply = 0) {
   return moves
-    .map((m) => ({ m, s: moveOrderScore(state, m) }))
+    .map((m) => ({ m, s: searchMoveOrderScore(state, m, ply) }))
     .sort((a, b) => b.s - a.s)
     .map((entry) => entry.m);
+}
+
+function recordQuietCutoff(state, move, depth, ply) {
+  if (moveOrderScore(state, move) > 0) return;
+  const key = moveKey(state, move);
+  const previous = killerMoves.get(ply) || [];
+  if (previous[0] !== key) {
+    killerMoves.set(ply, [key, ...previous.filter((candidate) => candidate !== key)].slice(0, 2));
+  }
+  // Saturated depth-squared history bonus avoids unbounded growth while
+  // rewarding quiet moves that repeatedly cause useful beta cutoffs.
+  historyScores.set(key, Math.min(30000, (historyScores.get(key) || 0) + depth * depth * 16));
 }
 
 const MAX_CHECK_EXTENSION_PLY = 10;
@@ -262,7 +292,7 @@ function negamax(state, depth, alpha, beta, ply) {
     if (depth <= 0) {
       return quiescence(state, alpha, beta, 0);
     }
-    const moves = orderMoves(state, legalMoves(state));
+    const moves = orderMoves(state, legalMoves(state), ply);
     if (moves.length === 0) {
       return isKingInCheck(state, state.turn) ? -MATE_SCORE + ply : 0;
     }
@@ -285,7 +315,10 @@ function negamax(state, depth, alpha, beta, ply) {
       if (aborted) return 0;
       if (score > best) best = score;
       if (best > alpha) alpha = best;
-      if (alpha >= beta) break;
+      if (alpha >= beta) {
+        recordQuietCutoff(state, m, depth, ply);
+        break;
+      }
       moveIndex++;
     }
     return best;
@@ -320,6 +353,8 @@ export function searchBestMove(state, options = {}) {
   nodeLimit = Number(options.nodeLimit) || DEFAULT_NODE_LIMIT;
   deadline = options.timeLimitMs > 0 ? Date.now() + Number(options.timeLimitMs) : Infinity;
   repetitionCounts = new Map();
+  killerMoves = new Map();
+  historyScores = new Map();
   if (options.repetitionCounts && typeof options.repetitionCounts === 'object' && !Array.isArray(options.repetitionCounts)) {
     for (const [key, count] of Object.entries(options.repetitionCounts)) {
       if (typeof key === 'string' && Number.isInteger(count) && count > 0) repetitionCounts.set(key, count);
