@@ -1,4 +1,4 @@
-import { legalMoves, makeMove } from './rules.js';
+import { findKing, legalMoves, makeMove } from './rules.js';
 
 const PIECE_VALUES = Object.freeze({ p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 });
 
@@ -162,4 +162,62 @@ export function findMaterialWinningForkMoves(state, color = state.turn) {
   }
 
   return materialWinningForks;
+}
+
+
+/**
+ * Finds absolute pins against the king of the requested color.
+ *
+ * A piece is pinned when it is the first friendly blocker on a rank, file,
+ * or diagonal from its king and the next occupied square is an enemy rook,
+ * bishop, or queen that attacks along that same line. This reports the
+ * tactical relation only; legal move generation remains owned by rules.js.
+ */
+export function findAbsolutePins(state, color = state.turn) {
+  if (!state || !Array.isArray(state.board) || (color !== 'w' && color !== 'b')) return [];
+
+  const king = findKing(state, color);
+  if (!king) return [];
+
+  const enemy = color === 'w' ? 'b' : 'w';
+  const directions = [
+    { dr: -1, dc: 0, sliders: ['r', 'q'] },
+    { dr: 1, dc: 0, sliders: ['r', 'q'] },
+    { dr: 0, dc: -1, sliders: ['r', 'q'] },
+    { dr: 0, dc: 1, sliders: ['r', 'q'] },
+    { dr: -1, dc: -1, sliders: ['b', 'q'] },
+    { dr: -1, dc: 1, sliders: ['b', 'q'] },
+    { dr: 1, dc: -1, sliders: ['b', 'q'] },
+    { dr: 1, dc: 1, sliders: ['b', 'q'] },
+  ];
+  const pins = [];
+
+  for (const { dr, dc, sliders } of directions) {
+    let r = king.r + dr;
+    let c = king.c + dc;
+    let candidate = null;
+
+    while (r >= 0 && r < 8 && c >= 0 && c < 8) {
+      const piece = state.board[r][c];
+      if (piece) {
+        if (!candidate) {
+          if (piece.color !== color || piece.type === 'k') break;
+          candidate = { r, c, type: piece.type, color: piece.color };
+        } else {
+          if (piece.color === enemy && sliders.includes(piece.type)) {
+            pins.push({
+              piece: candidate,
+              pinner: { r, c, type: piece.type, color: piece.color },
+              king: { r: king.r, c: king.c },
+            });
+          }
+          break;
+        }
+      }
+      r += dr;
+      c += dc;
+    }
+  }
+
+  return pins;
 }
