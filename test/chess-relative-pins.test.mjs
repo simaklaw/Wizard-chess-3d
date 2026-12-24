@@ -34,7 +34,7 @@ test('relative-pin detector rejects a defended rook when the pinner is exchanged
 });
 
 test('relative-pin detector keeps a profitable queen win after the pinner is recaptured', () => {
-  const state = fenToState('q6k/1b6/8/8/n7/8/8/R6K w - - 0 1');
+  const state = fenToState('q7/1b5k/8/8/n7/8/7K/R7 w - - 0 1');
   const pins = findRelativePins(state, 'w');
   const pin = pins.find(({ piece, pinner, target }) =>
     piece.r === 4 && piece.c === 0 && piece.type === 'n' &&
