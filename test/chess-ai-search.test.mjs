@@ -244,3 +244,48 @@ test('quiescence scores the fifty-move draw before the repeated-check safety cap
   const result = searchQuiescence(checked, { checkExtensions: 4 });
   assert.equal(result.score, 0, 'fifty-move draw must not be bypassed by the check-extension cap');
 });
+
+
+// ---------------------------------------------------------------------------
+// Queen/rook endgame conversion safety: do not throw away a won ending by
+// choosing an immediate stalemate. These tests deliberately avoid asserting a
+// single best move; many moves preserve the win.
+// ---------------------------------------------------------------------------
+for (const ending of [
+  {
+    name: 'KQK',
+    fen: 'k7/8/2K5/8/3Q4/8/8/8 w - - 0 1',
+    depth: 4,
+  },
+  {
+    name: 'KRK',
+    fen: 'k7/8/2K5/8/3R4/8/8/8 w - - 0 1',
+    depth: 4,
+  },
+]) {
+  test(`${ending.name} search keeps a legal winning move and avoids immediate stalemate`, () => {
+    const state = fenToState(ending.fen);
+    const result = searchBest(state, { depth: ending.depth, jitter: 0 });
+    assert.ok(result.move, 'a legal move must be returned');
+    assert.ok(result.score > 0, 'the materially won ending must remain evaluated as winning');
+
+    const legal = rulesLegalMoves(state);
+    assert.ok(
+      legal.some((move) =>
+        move.from.r === result.move.from.r &&
+        move.from.c === result.move.from.c &&
+        move.to.r === result.move.to.r &&
+        move.to.c === result.move.to.c &&
+        (move.promotion || null) === (result.move.promotion || null)
+      ),
+      'the selected move must belong to the rules engine legal-move list'
+    );
+
+    const next = rulesMakeMove(state, result.move);
+    const replies = rulesLegalMoves(next);
+    assert.ok(
+      replies.length > 0 || rulesIsKingInCheck(next, next.turn),
+      'the selected move must not immediately stalemate the lone king'
+    );
+  });
+}
