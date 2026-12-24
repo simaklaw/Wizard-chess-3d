@@ -213,9 +213,10 @@ function quiescence(state, alpha, beta, qdepth, checkExtensions = 0) {
   const legal = legalMoves(state);
   if (legal.length === 0) return inCheck ? -MATE_SCORE + qdepth : 0;
 
-  // Quiet check evasions can reach the fifty-move threshold inside
-  // quiescence; negamax's draw check does not run again on this path.
-  if (state.halfmove >= 100 && !inCheck) return 0;
+  // A claimable fifty-move draw applies to any non-mated side, including one
+  // currently in check. Terminal detection above preserves checkmate priority.
+  // This must precede the bounded checking-sequence cutoff below.
+  if (state.halfmove >= 100) return 0;
   const standPat = evaluate(state);
 
   // A checked side cannot "stand pat": it must make a legal evasion. Captures
@@ -230,8 +231,6 @@ function quiescence(state, alpha, beta, qdepth, checkExtensions = 0) {
     // preserving the terminal-position check above.
     return standPat;
   }
-
-  if (state.halfmove >= 100) return 0;
 
   const candidates = inCheck
     ? legal
