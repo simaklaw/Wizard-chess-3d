@@ -100,9 +100,7 @@ const report = {
   passed: results.filter((item) => item.passed).length,
   total: results.length,
 };
-console.log(JSON.stringify(report, null, 2));
 if (report.passed !== report.total) process.exitCode = 1;
-
 
 // Compare the actual search profiles against the same positions. This is a
 // repeatable behavior/performance probe, not an Elo estimate. The beginner
