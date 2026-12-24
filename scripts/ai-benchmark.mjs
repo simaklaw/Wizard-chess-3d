@@ -161,3 +161,4 @@ report.profileMatrix = {
   total: profileRuns.length,
 };
 if (report.profileMatrix.passed !== report.profileMatrix.total) process.exitCode = 1;
+console.log(JSON.stringify(report, null, 2));
