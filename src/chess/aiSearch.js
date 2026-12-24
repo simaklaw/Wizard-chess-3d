@@ -257,11 +257,11 @@ function quiescence(state, alpha, beta, qdepth, checkExtensions = 0) {
  * Runs a bounded tactical search from a supplied position. Exported so the
  * quiescence behavior can be regression-tested independently of root search.
  */
-export function searchQuiescence(state) {
+export function searchQuiescence(state, { checkExtensions = 0 } = {}) {
   nodeCount = 0;
   aborted = false;
   abortable = false;
-  const score = quiescence(state, -Infinity, Infinity, 0);
+  const score = quiescence(state, -Infinity, Infinity, 0, checkExtensions);
   return { score, nodes: nodeCount };
 }
 
