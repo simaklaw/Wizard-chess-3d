@@ -1,5 +1,7 @@
 import { legalMoves, makeMove } from './rules.js';
 
+const PIECE_VALUES = Object.freeze({ p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 });
+
 /**
  * Finds legal forks (double attacks) for the side to move.
  *
@@ -90,4 +92,74 @@ export function findForcingForkMoves(state, color = state.turn) {
   }
 
   return forcingForks;
+}
+
+/**
+ * Finds forcing forks that guarantee a positive immediate material exchange.
+ *
+ * For every legal opponent reply, at least one original target must remain
+ * capturable for a positive net gain. The estimate subtracts the moved
+ * attacker's value if the opponent has a legal immediate recapture on the
+ * capture square. The returned minMaterialGain is the worst-case gain across
+ * the opponent's replies. This is a conservative one-recapture check, not a
+ * full search of later tactical continuations.
+ */
+export function findMaterialWinningForkMoves(state, color = state.turn) {
+  if (!state || color !== state.turn || (color !== 'w' && color !== 'b')) return [];
+
+  const enemy = color === 'w' ? 'b' : 'w';
+  const materialWinningForks = [];
+
+  for (const fork of findForcingForkMoves(state, color)) {
+    const afterFork = makeMove(state, fork.move);
+    const replies = legalMoves(afterFork);
+    if (replies.length === 0) continue;
+
+    let minimumGain = Infinity;
+    let winsAgainstEveryReply = true;
+
+    for (const reply of replies) {
+      const afterReply = makeMove(afterFork, reply);
+      const attacker = afterReply.board[fork.move.to.r][fork.move.to.c];
+      if (!attacker || attacker.color !== color) {
+        winsAgainstEveryReply = false;
+        break;
+      }
+
+      let bestGain = 0;
+      for (const target of fork.targets) {
+        const targetPiece = afterReply.board[target.r][target.c];
+        if (!targetPiece || targetPiece.color !== enemy || targetPiece.type === 'k') continue;
+
+        const capture = legalMoves(afterReply).find((candidate) =>
+          candidate.from.r === fork.move.to.r &&
+          candidate.from.c === fork.move.to.c &&
+          candidate.to.r === target.r &&
+          candidate.to.c === target.c
+        );
+        if (!capture) continue;
+
+        const afterCapture = makeMove(afterReply, capture);
+        const recaptured = legalMoves(afterCapture).some((candidate) =>
+          candidate.to.r === fork.move.to.r &&
+          candidate.to.c === fork.move.to.c
+        );
+        const gain = (PIECE_VALUES[targetPiece.type] || 0) -
+          (recaptured ? (PIECE_VALUES[attacker.type] || 0) : 0);
+        if (gain > bestGain) bestGain = gain;
+      }
+
+      if (bestGain <= 0) {
+        winsAgainstEveryReply = false;
+        break;
+      }
+      minimumGain = Math.min(minimumGain, bestGain);
+    }
+
+    if (winsAgainstEveryReply && minimumGain > 0) {
+      materialWinningForks.push({ ...fork, minMaterialGain: minimumGain });
+    }
+  }
+
+  return materialWinningForks;
 }
