@@ -136,6 +136,8 @@ export interface WizardChessApi {
   claimDrawByMoveText(text: string): { ok: boolean; reason?: 'empty' | 'notYourTurn' | 'busy' | 'gameOver' | 'illegal' | 'notClaimable' };
   getClaimableDrawIntendedMoves(): Array<{ move: unknown; reason: 'fiftyMoveRule' | 'threefoldRepetition' }>;
   getDrawClaimReason(): 'fiftyMoveRule' | 'threefoldRepetition' | null;
+  /** Undo the latest human turn (and paired AI reply in single-player mode). */
+  undoChessMove?(): boolean;
   getMoveHistoryNotation(): MoveRow[];
   updateMoveHistoryDOM(): void;
   previewHistoryPly(idx: number): boolean;
