@@ -49,7 +49,10 @@ if (!settingsText.includes('https://ads.maven.yandex.net/')) {
     const rootBuild = path.join(root, 'build.gradle');
     let rootBuildText = fs.readFileSync(rootBuild, 'utf8');
     if (rootBuildText.includes('allprojects')) {
-      rootBuildText = rootBuildText = rootBuildText.replace(/(allprojects\\s*\\{[\\s\\S]*?repositories\\s*\\{)/, `$1\n        maven { url 'https://ads.maven.yandex.net/' }`);
+      const allProjectsAt = rootBuildText.indexOf('allprojects');
+      const repositoriesAt = rootBuildText.indexOf('repositories {', allProjectsAt);
+      if (repositoriesAt < 0) throw new Error('Could not find allprojects repositories in generated build.gradle.');
+      rootBuildText = rootBuildText.slice(0, repositoriesAt) + "repositories {\\n        maven { url 'https://ads.maven.yandex.net/' }" + rootBuildText.slice(repositoriesAt + 'repositories {'.length);
     } else {
       rootBuildText += `\nallprojects { repositories { maven { url 'https://ads.maven.yandex.net/' } } }\n`;
     }
