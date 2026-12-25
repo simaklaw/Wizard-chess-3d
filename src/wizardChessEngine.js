@@ -1540,25 +1540,46 @@ export function initWizardChess() {
         if (loaderText && lastLabel) loaderText.textContent = lastLabel;
       }
 
-      async function gunzip(chunks) {
-        const blob = new Blob(chunks);
-        // Some hosts/dev servers send *.gz with Content-Encoding: gzip, so the browser
-        // has already inflated it. Sniff the magic bytes instead of assuming.
-        const head = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
-        const isGzip = head[0] === 0x1f && head[1] === 0x8b;
-        if (!isGzip) return blob.arrayBuffer();
-        if (typeof DecompressionStream === 'function') {
-          const stream = blob.stream().pipeThrough(new DecompressionStream('gzip'));
-          return new Response(stream).arrayBuffer();
+      async function gunzip(chunks, baseName) {
+        try {
+          const blob = new Blob(chunks);
+          // Some hosts/dev servers send *.gz with Content-Encoding: gzip, so the browser
+          // has already inflated it. Sniff the magic bytes instead of assuming.
+          const head = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+          const isGzip = head[0] === 0x1f && head[1] === 0x8b;
+          if (!isGzip) return blob.arrayBuffer();
+          if (typeof DecompressionStream === 'function') {
+            try {
+              const stream = blob.stream().pipeThrough(new DecompressionStream('gzip'));
+              return await new Response(stream).arrayBuffer();
+            } catch (nativeError) {
+              // Some Android WebViews expose DecompressionStream but lack usable gzip support.
+              const { gunzipSync } = await import('fflate');
+              const out = gunzipSync(new Uint8Array(await blob.arrayBuffer()));
+              return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+            }
+          }
+          const { gunzipSync } = await import('fflate');
+          const out = gunzipSync(new Uint8Array(await blob.arrayBuffer()));
+          return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+        } catch (error) {
+          throw new Error(`${baseName}: gzip decompression failed: ${error instanceof Error ? error.message : String(error)}`);
         }
-        const { gunzipSync } = await import('fflate');
-        const out = gunzipSync(new Uint8Array(await blob.arrayBuffer()));
-        return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
       }
 
       async function fetchGlb(baseName) {
-        const res = await fetch(`./assets/glb/${baseName}.glb.gz`);
-        if (!res.ok) throw new Error(`Failed to fetch ${baseName} (HTTP ${res.status})`);
+        const modelUrl = new URL(`./assets/glb/${baseName}.glb.gz`, document.baseURI).href;
+        let res;
+        try {
+          res = await fetch(modelUrl);
+        } catch (error) {
+          throw new Error(`${baseName}: fetch failed for ${modelUrl}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+        if (!res.ok) {
+          const contentType = res.headers.get('content-type') || 'unknown';
+          const contentLength = res.headers.get('content-length') || 'unknown';
+          throw new Error(`${baseName}: HTTP ${res.status} ${res.statusText || ''} at ${modelUrl} (content-type: ${contentType}, content-length: ${contentLength})`);
+        }
         const state = { received: 0, total: Number(res.headers.get('content-length')) || 0 };
         byteProgress.set(baseName, state);
         const chunks = [];
@@ -1579,7 +1600,7 @@ export function initWizardChess() {
         }
         state.total = state.received;
         renderProgress();
-        return gunzip(chunks);
+        return gunzip(chunks, baseName);
       }
 
       const pendingFetches = new Map();
@@ -1591,8 +1612,11 @@ export function initWizardChess() {
 
       async function loadGltfModel(baseName) {
         const arrayBuffer = await pendingFetches.get(baseName);
+        const resourcePath = new URL('./assets/glb/', document.baseURI).href;
         return new Promise((resolve, reject) => {
-          gltfLoader.parse(arrayBuffer, './assets/glb/', (gltf) => resolve(gltf), (err) => reject(err));
+          gltfLoader.parse(arrayBuffer, resourcePath, (gltf) => resolve(gltf), (err) => {
+            reject(new Error(`${baseName}: GLB parse failed: ${err instanceof Error ? err.message : String(err)}`));
+          });
         });
       }
 
@@ -1798,6 +1822,7 @@ export function initWizardChess() {
       });
 
       // 2. Load 6 Sculpted & Rigged Chess Piece Models (shared between White & Black with PBR materials)
+      const pieceLoadErrors = new Map();
       for (const type of PIECE_TYPES) {
         await new Promise((resolve) => {
           loadGltfModel(`${type}_white`).then(
@@ -1824,8 +1849,10 @@ export function initWizardChess() {
               resolve();
             },
             (err) => {
-              console.warn(`Piece load warning (${type}):`, err);
-              bumpProgress(`Loaded ${type}`);
+              const detail = err instanceof Error ? err.message : String(err);
+              pieceLoadErrors.set(type, detail);
+              console.warn(`Piece load warning (${type}):`, detail);
+              bumpProgress(`Failed ${type}`);
               resolve();
             }
           );
@@ -1835,7 +1862,12 @@ export function initWizardChess() {
       const missingPieces = PIECE_TYPES.filter((t) => !pieceTemplates[`${t}_w`]);
       if (missingPieces.length > 0) {
         // The game cannot be played without its pieces: show the recoverable error screen.
-        emitEngineEvent('engineError', { kind: 'init', message: `Failed to load models: ${missingPieces.join(', ')}` });
+        const firstFailure = missingPieces.map((type) => pieceLoadErrors.get(type)).find(Boolean);
+        const summary = `Failed to load models: ${missingPieces.join(', ')}`;
+        emitEngineEvent('engineError', {
+          kind: 'init',
+          message: firstFailure ? `${summary}. First failure: ${firstFailure}` : summary
+        });
         return;
       }
       if (cathedralFailed && loaderText) loaderText.textContent = getTranslations().loadCathedralFail;
