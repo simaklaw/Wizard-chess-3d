@@ -28,3 +28,13 @@ test('native ads default to non-personalized consent and never block chess start
   assert.match(app, /showRewardedUndoAd\(\)/);
   assert.match(app, /if \(rewarded\)[\s\S]*?undoChessMove/);
 });
+
+
+test('Android APK uses the supplied Wizard Chess launcher artwork', () => {
+  const patch = read('../scripts/patch-android-ads.mjs');
+  const icon = read('../android-template/wizard-chess-icon.jpg.b64').trim();
+  assert.ok(icon.length > 5000);
+  assert.match(patch, /mipmap-nodpi/);
+  assert.match(patch, /wizard_chess_launcher\\.jpg/);
+  assert.match(patch, /@mipmap\\/wizard_chess_launcher/);
+});
