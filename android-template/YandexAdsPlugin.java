@@ -39,6 +39,8 @@ public class YandexAdsPlugin extends Plugin {
     private RewardedAd rewardedAd;
     private PluginCall pendingAppOpenCall;
     private boolean sdkReady = false;
+    private boolean appOpenLoading = false;
+    private boolean rewardedLoading = false;
 
     @PluginMethod
     public void initialize(PluginCall call) {
@@ -46,6 +48,8 @@ public class YandexAdsPlugin extends Plugin {
             call.resolve();
             return;
         }
+        // Until an explicit consent flow is added, request contextual/non-personalized ads only.
+        YandexAds.setUserConsent(false);
         YandexAds.initialize(getContext(), () -> {
             sdkReady = true;
             appOpenLoader = new AppOpenAdLoader(getContext());
@@ -57,11 +61,13 @@ public class YandexAdsPlugin extends Plugin {
     }
 
     private void loadAppOpen() {
-        if (!sdkReady || appOpenLoader == null) return;
+        if (!sdkReady || appOpenLoader == null || appOpenLoading) return;
+        appOpenLoading = true;
         appOpenLoader.loadAd(new AdRequest.Builder(APP_OPEN_UNIT).build(),
             new AppOpenAdLoadListener() {
                 @Override
                 public void onAdLoaded(@NonNull AppOpenAd ad) {
+                    appOpenLoading = false;
                     appOpenAd = ad;
                     if (pendingAppOpenCall != null) {
                         PluginCall call = pendingAppOpenCall;
@@ -72,6 +78,7 @@ public class YandexAdsPlugin extends Plugin {
 
                 @Override
                 public void onAdFailedToLoad(@NonNull AdRequestError error) {
+                    appOpenLoading = false;
                     Log.w(TAG, "App-open ad load failed: " + error.getDescription());
                     if (pendingAppOpenCall != null) {
                         pendingAppOpenCall.reject("App-open ad unavailable: " + error.getDescription());
@@ -120,17 +127,20 @@ public class YandexAdsPlugin extends Plugin {
     }
 
     private void loadRewarded() {
-        if (!sdkReady || rewardedLoader == null) return;
+        if (!sdkReady || rewardedLoader == null || rewardedLoading) return;
+        rewardedLoading = true;
         rewardedLoader.loadAd(new AdRequest.Builder(REWARDED_UNIT).build(),
             new RewardedAdLoadListener() {
                 @Override
                 public void onAdLoaded(@NonNull RewardedAd ad) {
+                    rewardedLoading = false;
                     rewardedAd = ad;
                     Log.d(TAG, "Rewarded ad loaded");
                 }
 
                 @Override
                 public void onAdFailedToLoad(@NonNull AdRequestError error) {
+                    rewardedLoading = false;
                     Log.w(TAG, "Rewarded ad load failed: " + error.getDescription());
                 }
             });
