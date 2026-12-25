@@ -35,6 +35,6 @@ test('Android APK uses the supplied Wizard Chess launcher artwork', () => {
   const icon = read('../android-template/wizard-chess-icon.jpg.b64').trim();
   assert.ok(icon.length > 5000);
   assert.match(patch, /mipmap-nodpi/);
-  assert.match(patch, /wizard_chess_launcher\\.jpg/);
-  assert.match(patch, /@mipmap\\/wizard_chess_launcher/);
+  assert.ok(patch.includes('wizard_chess_launcher.jpg'));
+  assert.ok(patch.includes('@mipmap/wizard_chess_launcher'));
 });
