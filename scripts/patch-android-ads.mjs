@@ -46,7 +46,14 @@ if (!settingsText.includes('https://ads.maven.yandex.net/')) {
   if (settingsText.includes('dependencyResolutionManagement')) {
     settingsText = settingsText.replace(/(dependencyResolutionManagement\s*\{[\s\S]*?repositories\s*\{)/, `$1\n        maven { url 'https://ads.maven.yandex.net/' }`);
   } else {
-    settingsText += `\nallprojects { repositories { maven { url 'https://ads.maven.yandex.net/' } } }\n`;
+    const rootBuild = path.join(root, 'build.gradle');
+    let rootBuildText = fs.readFileSync(rootBuild, 'utf8');
+    if (rootBuildText.includes('allprojects')) {
+      rootBuildText = rootBuildText.replace(/(allprojects\\s*\\{[\\s\\S]*?repositories\\s*\\{)/, `$1\\n        maven { url 'https://ads.maven.yandex.net/' }`);
+    } else {
+      rootBuildText += `\\nallprojects { repositories { maven { url 'https://ads.maven.yandex.net/' } } }\\n`;
+    }
+    fs.writeFileSync(rootBuild, rootBuildText);
   }
 }
 fs.writeFileSync(settings, settingsText);
