@@ -225,7 +225,7 @@ export default function App() {
       undoButton?.removeEventListener('click', handleUndo, true);
       resetButton?.removeEventListener('click', resetGate, true);
     };
-  }, [lang, t.btnUndo]);
+  }, []);
 
   useEffect(() => onEngineEvent('engineError', (payload) => {
     setEngineError(payload.kind);
