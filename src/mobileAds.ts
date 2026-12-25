@@ -1,23 +1,21 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
 type YandexAdsBridge = {
-  initialize?: () => Promise<void>;
-  showRewardedUndo?: () => Promise<{ rewarded?: boolean }>;
-  showAppOpen?: () => Promise<void>;
+  initialize(): Promise<void>;
+  showRewardedUndo(): Promise<{ rewarded?: boolean }>;
+  showAppOpen(): Promise<void>;
 };
 
-function bridge(): YandexAdsBridge | null {
-  const capacitor = (window as any).Capacitor;
-  return capacitor?.Plugins?.YandexAds ?? null;
-}
+const YandexAds = registerPlugin<YandexAdsBridge>('YandexAds');
 
 export function hasNativeYandexAds(): boolean {
-  return !!bridge();
+  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 }
 
 export async function initializeNativeYandexAds(): Promise<void> {
-  const ads = bridge();
-  if (!ads?.initialize) return;
+  if (!hasNativeYandexAds()) return;
   try {
-    await ads.initialize();
+    await YandexAds.initialize();
   } catch (error) {
     // Ads must never prevent the chess game from starting.
     console.warn('Yandex Mobile Ads initialization failed', error);
@@ -25,10 +23,9 @@ export async function initializeNativeYandexAds(): Promise<void> {
 }
 
 export async function showRewardedUndoAd(): Promise<boolean> {
-  const ads = bridge();
-  if (!ads?.showRewardedUndo) return false;
+  if (!hasNativeYandexAds()) return false;
   try {
-    const result = await ads.showRewardedUndo();
+    const result = await YandexAds.showRewardedUndo();
     return result?.rewarded === true;
   } catch (error) {
     console.warn('Rewarded undo ad unavailable', error);
@@ -37,11 +34,11 @@ export async function showRewardedUndoAd(): Promise<boolean> {
 }
 
 export async function showNativeAppOpenAd(): Promise<void> {
-  const ads = bridge();
-  if (!ads?.showAppOpen) return;
+  if (!hasNativeYandexAds()) return;
   try {
-    await ads.showAppOpen();
+    await YandexAds.showAppOpen();
   } catch (error) {
+    // No fill or a failed impression must not block access to the game.
     console.warn('App-open ad unavailable', error);
   }
 }
