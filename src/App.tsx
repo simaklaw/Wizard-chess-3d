@@ -9,6 +9,8 @@ import {
   type Language
 } from './i18n.ts';
 import { initYandexSdk, setGameplayActive } from './yandexSdk.ts';
+import { createUndoAdGate } from './ads/undoAdGate.js';
+import { hasNativeYandexAds, initializeNativeYandexAds, showNativeAppOpenAd, showRewardedUndoAd } from './mobileAds.ts';
 import { loadStats, recordGameResult, resetStats, START_RATING } from './chessStats.ts';
 import { ALL_PUZZLES, loadSolvedPuzzles, markPuzzleSolved, type PuzzlePiece } from './chessPuzzles.ts';
 
@@ -24,6 +26,7 @@ export default function App() {
   const drawerRef = useRef<HTMLElement | null>(null);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
   const wizardChessRef = useRef<WizardChessApi | null>(null);
+  const undoAdGateRef = useRef(createUndoAdGate());
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [historyExpanded, setHistoryExpanded] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -174,6 +177,55 @@ export default function App() {
       initializedRef.current = false;
     };
   }, []);
+
+  // Native Android monetization. Web/PWA builds remain ad-free and keep
+  // their existing undo behavior. One completed rewarded ad unlocks undo for
+  // the rest of the current game; a dismissal or failed ad never grants it.
+  useEffect(() => {
+    if (!hasNativeYandexAds()) return;
+    let active = true;
+    initializeNativeYandexAds().then(() => {
+      if (active) showNativeAppOpenAd();
+    });
+
+    const undoButton = document.getElementById('btn-undo');
+    const resetButton = document.getElementById('btn-reset');
+    const handleUndo = async (event: Event) => {
+      if (!undoAdGateRef.current.requiresAd()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      if (!(event.currentTarget instanceof HTMLButtonElement)) return;
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const rewarded = await showRewardedUndoAd();
+        if (rewarded) {
+          undoAdGateRef.current.onRewarded();
+          wizardChessRef.current?.undoChessMove?.();
+        } else {
+          button.title = lang === 'ru'
+            ? 'Реклама не завершена. Отмена хода пока недоступна.'
+            : 'Ad was not completed. Undo is not available yet.';
+          button.setAttribute('aria-label', button.title);
+          window.setTimeout(() => {
+            button.title = t.btnUndo;
+            button.setAttribute('aria-label', t.btnUndo);
+          }, 3500);
+        }
+      } finally {
+        button.disabled = false;
+      }
+    };
+    const resetGate = () => undoAdGateRef.current.resetForNewGame();
+    undoButton?.addEventListener('click', handleUndo, true);
+    resetButton?.addEventListener('click', resetGate, true);
+    return () => {
+      active = false;
+      undoButton?.removeEventListener('click', handleUndo, true);
+      resetButton?.removeEventListener('click', resetGate, true);
+    };
+  }, [lang, t.btnUndo]);
 
   useEffect(() => onEngineEvent('engineError', (payload) => {
     setEngineError(payload.kind);
