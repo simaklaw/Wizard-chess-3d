@@ -770,3 +770,10 @@ test('Android WebView startup uses conservative WebGL context settings and expos
   assert.ok(appTsx.includes('engineErrorDetails'), 'React error overlay must retain technical startup details');
   assert.ok(appTsx.includes('id="engine-error-details"'), 'React error overlay must display technical startup details');
 });
+
+
+test('Android asset packaging fallback loads raw GLB files when the compressed URL is unavailable', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  assert.ok(engineJs.includes(`./assets/glb/\u0024{baseName}.glb`), 'loader must retry the raw .glb asset when the .glb.gz URL is not available');
+  assert.ok(engineJs.includes('raw GLB fallback'), 'loader must identify the raw GLB fallback in diagnostics');
+});

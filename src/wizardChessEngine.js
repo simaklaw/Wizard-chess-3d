@@ -1569,38 +1569,93 @@ export function initWizardChess() {
 
       async function fetchGlb(baseName) {
         const modelUrl = new URL(`./assets/glb/${baseName}.glb.gz`, document.baseURI).href;
-        let res;
-        try {
-          res = await fetch(modelUrl);
-        } catch (error) {
-          throw new Error(`${baseName}: fetch failed for ${modelUrl}: ${error instanceof Error ? error.message : String(error)}`);
-        }
-        if (!res.ok) {
-          const contentType = res.headers.get('content-type') || 'unknown';
-          const contentLength = res.headers.get('content-length') || 'unknown';
-          throw new Error(`${baseName}: HTTP ${res.status} ${res.statusText || ''} at ${modelUrl} (content-type: ${contentType}, content-length: ${contentLength})`);
-        }
-        const state = { received: 0, total: Number(res.headers.get('content-length')) || 0 };
-        byteProgress.set(baseName, state);
-        const chunks = [];
-        if (res.body && typeof res.body.getReader === 'function') {
-          const reader = res.body.getReader();
-          for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            chunks.push(value);
-            state.received += value.byteLength;
-            if (state.total < state.received) state.total = state.received;
-            renderProgress();
+        const rawModelUrl = new URL(`./assets/glb/${baseName}.glb`, document.baseURI).href;
+
+        async function readModelResponse(response) {
+          const state = { received: 0, total: Number(response.headers.get('content-length')) || 0 };
+          byteProgress.set(baseName, state);
+          const chunks = [];
+          if (response.body && typeof response.body.getReader === 'function') {
+            const reader = response.body.getReader();
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              chunks.push(value);
+              state.received += value.byteLength;
+              if (state.total < state.received) state.total = state.received;
+              renderProgress();
+            }
+          } else {
+            const buf = new Uint8Array(await response.arrayBuffer());
+            chunks.push(buf);
+            state.received = state.total = buf.byteLength;
           }
-        } else {
-          const buf = new Uint8Array(await res.arrayBuffer());
-          chunks.push(buf);
-          state.received = state.total = buf.byteLength;
+          state.total = state.received;
+          renderProgress();
+          return gunzip(chunks, baseName);
         }
-        state.total = state.received;
-        renderProgress();
-        return gunzip(chunks, baseName);
+
+        function hasGlbHeader(buffer) {
+          const magic = new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength));
+          return magic.length === 4 && magic[0] === 0x67 && magic[1] === 0x6c && magic[2] === 0x54 && magic[3] === 0x46;
+        }
+
+        let res = null;
+        let compressedFailure = '';
+        try {
+          const compressedResponse = await fetch(modelUrl);
+          if (compressedResponse.ok) {
+            res = compressedResponse;
+          } else {
+            const contentType = compressedResponse.headers.get('content-type') || 'unknown';
+            const contentLength = compressedResponse.headers.get('content-length') || 'unknown';
+            compressedFailure = `HTTP ${compressedResponse.status} ${compressedResponse.statusText || ''} at ${modelUrl} (content-type: ${contentType}, content-length: ${contentLength})`;
+          }
+        } catch (error) {
+          compressedFailure = `fetch failed for ${modelUrl}: ${error instanceof Error ? error.message : String(error)}`;
+        }
+
+        let usedRawGlbFallback = false;
+        if (!res) {
+          try {
+            const rawResponse = await fetch(rawModelUrl);
+            if (!rawResponse.ok) {
+              const contentType = rawResponse.headers.get('content-type') || 'unknown';
+              const contentLength = rawResponse.headers.get('content-length') || 'unknown';
+              throw new Error(`HTTP ${rawResponse.status} ${rawResponse.statusText || ''} (content-type: ${contentType}, content-length: ${contentLength})`);
+            }
+            res = rawResponse;
+            usedRawGlbFallback = true;
+            lastLabel = `${baseName}: raw GLB fallback`;
+          } catch (error) {
+            throw new Error(`${baseName}: compressed model request failed (${compressedFailure}); raw GLB fallback failed for ${rawModelUrl}: ${error instanceof Error ? error.message : String(error)}`);
+          }
+        }
+
+        try {
+          const arrayBuffer = await readModelResponse(res);
+          if (hasGlbHeader(arrayBuffer)) return arrayBuffer;
+          throw new Error(`unexpected model payload at ${usedRawGlbFallback ? rawModelUrl : modelUrl}: expected GLB header`);
+        } catch (error) {
+          if (usedRawGlbFallback) {
+            throw new Error(`${baseName}: raw GLB fallback failed: ${error instanceof Error ? error.message : String(error)}`);
+          }
+          const compressedError = error instanceof Error ? error.message : String(error);
+          try {
+            const rawResponse = await fetch(rawModelUrl);
+            if (!rawResponse.ok) {
+              const contentType = rawResponse.headers.get('content-type') || 'unknown';
+              const contentLength = rawResponse.headers.get('content-length') || 'unknown';
+              throw new Error(`HTTP ${rawResponse.status} ${rawResponse.statusText || ''} (content-type: ${contentType}, content-length: ${contentLength})`);
+            }
+            lastLabel = `${baseName}: raw GLB fallback`;
+            const rawBuffer = await readModelResponse(rawResponse);
+            if (!hasGlbHeader(rawBuffer)) throw new Error('response does not contain a GLB header');
+            return rawBuffer;
+          } catch (rawError) {
+            throw new Error(`${baseName}: compressed model failed (${compressedError}); raw GLB fallback failed for ${rawModelUrl}: ${rawError instanceof Error ? rawError.message : String(rawError)}`);
+          }
+        }
       }
 
       const pendingFetches = new Map();
