@@ -13,7 +13,11 @@ test('Android ads use Yandex Mobile Ads 8.8.1 and the supported VK mediation ada
   assert.match(plugin, /R-M-20738783-3/);
   assert.match(plugin, /demo-appopenad-yandex/);
   assert.match(plugin, /demo-rewarded-yandex/);
-  assert.match(plugin, /BuildConfig\.DEBUG/);\n  assert.match(plugin, /YandexAds\\.setAgeRestricted\\(false\\)/);\n  assert.match(plugin, /YandexAds\\.setLocationTracking\\(false\\)/);\n  assert.match(plugin, /YandexAds\\.setAppAdAnalyticsReporting\\(false\\)/);\n  assert.match(patch, /com\\.google\\.android\\.gms\\.permission\\.AD_ID/);
+  assert.match(plugin, /BuildConfig\.DEBUG/);
+  assert.match(plugin, /YandexAds\\.setAgeRestricted\\(false\\)/);
+  assert.match(plugin, /YandexAds\\.setLocationTracking\\(false\\)/);
+  assert.match(plugin, /YandexAds\\.setAppAdAnalyticsReporting\\(false\\)/);
+  assert.match(patch, /com\\.google\\.android\\.gms\\.permission\\.AD_ID/);
 });
 
 test('native ads default to non-personalized consent and never block chess startup', () => {
