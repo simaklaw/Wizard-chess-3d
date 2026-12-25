@@ -9,7 +9,8 @@ test('Android model loading reports the resolved asset URL and HTTP response det
   assert.match(engine, /new URL\(\`\.\/assets\/glb\/\$\{baseName\}\.glb\.gz\`, document\.baseURI\)/,
     'model fetches must resolve against the installed app document URL');
   assert.match(engine, /content-type/iu, 'HTTP diagnostics must include the response content type');
-  assert.match(engine, /HTTP \$\{res\.status\}/, 'non-success responses must retain their HTTP status');
+  assert.match(engine, /HTTP \\${compressedResponse\\.status}/, 'compressed model failures must retain their HTTP status');
+  assert.match(engine, /HTTP \\${rawResponse\\.status}/, 'raw GLB fallback failures must retain their HTTP status');
 });
 
 test('piece model failures preserve the first underlying fetch, gzip, or GLB parse error', () => {
