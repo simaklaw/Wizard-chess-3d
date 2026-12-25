@@ -5,6 +5,16 @@ name: android
 # workflow cannot drift from the web build and touches no other CI job.
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/android.yml"
+      - "android-template/**"
+      - "scripts/**"
+      - "src/**"
+      - "test/**"
+      - "package.json"
+      - "package-lock.json"
   push:
     branches: [main]
     paths:
