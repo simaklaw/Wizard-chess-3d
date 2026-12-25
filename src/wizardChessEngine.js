@@ -1569,16 +1569,36 @@ export function initWizardChess() {
 
       async function fetchGlb(baseName) {
         const modelUrl = new URL(`./assets/glb/${baseName}.glb.gz`, document.baseURI).href;
-        let res;
+        const rawModelUrl = new URL(`./assets/glb/${baseName}.glb`, document.baseURI).href;
+        let res = null;
+        let compressedFailure = '';
         try {
-          res = await fetch(modelUrl);
+          const compressedResponse = await fetch(modelUrl);
+          if (compressedResponse.ok) {
+            res = compressedResponse;
+          } else {
+            const contentType = compressedResponse.headers.get('content-type') || 'unknown';
+            const contentLength = compressedResponse.headers.get('content-length') || 'unknown';
+            compressedFailure = `HTTP ${compressedResponse.status} ${compressedResponse.statusText || ''} at ${modelUrl} (content-type: ${contentType}, content-length: ${contentLength})`;
+          }
         } catch (error) {
-          throw new Error(`${baseName}: fetch failed for ${modelUrl}: ${error instanceof Error ? error.message : String(error)}`);
+          compressedFailure = `fetch failed for ${modelUrl}: ${error instanceof Error ? error.message : String(error)}`;
         }
-        if (!res.ok) {
-          const contentType = res.headers.get('content-type') || 'unknown';
-          const contentLength = res.headers.get('content-length') || 'unknown';
-          throw new Error(`${baseName}: HTTP ${res.status} ${res.statusText || ''} at ${modelUrl} (content-type: ${contentType}, content-length: ${contentLength})`);
+        let usedRawGlbFallback = false;
+        if (!res) {
+          try {
+            const rawResponse = await fetch(rawModelUrl);
+            if (!rawResponse.ok) {
+              const contentType = rawResponse.headers.get('content-type') || 'unknown';
+              const contentLength = rawResponse.headers.get('content-length') || 'unknown';
+              throw new Error(`HTTP ${rawResponse.status} ${rawResponse.statusText || ''} (content-type: ${contentType}, content-length: ${contentLength})`);
+            }
+            res = rawResponse;
+            usedRawGlbFallback = true;
+            lastLabel = `${baseName}: raw GLB fallback`;
+          } catch (error) {
+            throw new Error(`${baseName}: compressed model request failed (${compressedFailure}); raw GLB fallback failed for ${rawModelUrl}: ${error instanceof Error ? error.message : String(error)}`);
+          }
         }
         const state = { received: 0, total: Number(res.headers.get('content-length')) || 0 };
         byteProgress.set(baseName, state);
