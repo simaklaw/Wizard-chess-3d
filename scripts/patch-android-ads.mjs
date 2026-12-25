@@ -69,6 +69,26 @@ if (!manifestText.includes('xmlns:tools=')) {
 if (!manifestText.includes('com.google.android.gms.permission.AD_ID')) {
   manifestText = manifestText.replace('<application', '    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />\n    <application');
 }
+const appTagMatch = manifestText.match(/<application\\b[^>]*>/);
+if (!appTagMatch) throw new Error('Generated AndroidManifest.xml has no application element.');
+let appTag = appTagMatch[0];
+for (const attribute of ['icon', 'roundIcon']) {
+  const expression = new RegExp('android:' + attribute + '="[^"]*"');
+  if (expression.test(appTag)) {
+    appTag = appTag.replace(expression, 'android:' + attribute + '="@mipmap/wizard_chess_launcher"');
+  } else {
+    appTag = appTag.replace(/>$/, ' android:' + attribute + '="@mipmap/wizard_chess_launcher">');
+  }
+}
+manifestText = manifestText.replace(appTagMatch[0], appTag);
+
+const iconBase64Path = path.resolve('android-template/wizard-chess-icon.jpg.b64');
+const iconBase64 = fs.readFileSync(iconBase64Path, 'utf8').replace(/\\s/g, '');
+if (!/^[A-Za-z0-9+/]+={0,2}$/.test(iconBase64)) throw new Error('Wizard Chess icon asset is not valid base64.');
+const iconDir = path.join(root, 'app', 'src', 'main', 'res', 'mipmap-nodpi');
+fs.mkdirSync(iconDir, { recursive: true });
+fs.writeFileSync(path.join(iconDir, 'wizard_chess_launcher.jpg'), Buffer.from(iconBase64, 'base64'));
+
 fs.writeFileSync(manifest, manifestText);
 
 console.log('Configured Yandex Mobile Ads 8.8.1, VK mediation adapter 5.51.2.5, and privacy-safe Android manifest.');
