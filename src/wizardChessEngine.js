@@ -58,17 +58,25 @@ export function initWizardChess() {
       isAutomatedTest ||
       (import.meta.env && (import.meta.env.DEV || import.meta.env.VITE_EXPOSE_TEST_API === '1'))
     );
+    const isAndroidWebView = /Android/i.test(navigator.userAgent) && /; wv\)/i.test(navigator.userAgent);
     const renderer = (() => {
       try {
-        return new THREE.WebGLRenderer({
-          antialias: true,
-          powerPreference: 'high-performance',
-          preserveDrawingBuffer: isAutomatedTest
-        });
-      } catch (e) {
-        // No WebGL (blocked, unsupported, out of GPU memory): let the UI show a recoverable error.
-        emitEngineEvent('engineError', { kind: 'init', message: String((e && e.message) || e) });
-        throw e;
+        return new THREE.WebGLRenderer(isAndroidWebView
+          ? { antialias: false, powerPreference: 'default', preserveDrawingBuffer: isAutomatedTest }
+          : { antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: isAutomatedTest });
+      } catch (firstError) {
+        // Android WebView GPUs can reject the higher-cost context attributes. Retry once
+        // with conservative attributes before reporting a fatal startup error.
+        if (isAndroidWebView) {
+          try {
+            return new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power', preserveDrawingBuffer: isAutomatedTest });
+          } catch (fallbackError) {
+            emitEngineEvent('engineError', { kind: 'init', message: `WebGL context creation failed. Primary: ${String((firstError && firstError.message) || firstError)}; fallback: ${String((fallbackError && fallbackError.message) || fallbackError)}` });
+            throw fallbackError;
+          }
+        }
+        emitEngineEvent('engineError', { kind: 'init', message: String((firstError && firstError.message) || firstError) });
+        throw firstError;
       }
     })();
     // Everything that must be undone on dispose (global listeners, subscriptions).
@@ -85,7 +93,7 @@ export function initWizardChess() {
       emitEngineEvent('engineError', { kind: 'contextLost' });
     }, false);
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isAndroidWebView ? 1.5 : 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;

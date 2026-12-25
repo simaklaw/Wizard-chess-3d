@@ -758,3 +758,15 @@ test('painted board coordinates are removed from the 3D board and menu', () => {
   assert.ok(!appTsx.includes('handleSetBoardNotationStyle'), 'the menu must not expose the painted coordinate option');
   assert.ok(!appTsx.includes('wizardChess_boardNotation'), 'the obsolete coordinate preference must no longer be loaded or saved');
 });
+
+
+test('Android WebView startup uses conservative WebGL context settings and exposes actionable engine failure details', () => {
+  const engineJs = fs.readFileSync(path.join(ROOT, 'src/wizardChessEngine.js'), 'utf-8');
+  const appTsx = fs.readFileSync(path.join(ROOT, 'src/App.tsx'), 'utf-8');
+  assert.ok(engineJs.includes("const isAndroidWebView = /Android/i.test(navigator.userAgent)"), 'Android WebView must be detected separately');
+  assert.ok(engineJs.includes("antialias: false, powerPreference: 'default'"), 'Android WebView must start with conservative context attributes');
+  assert.ok(engineJs.includes("powerPreference: 'low-power'"), 'Android WebView must have one conservative retry');
+  assert.ok(engineJs.includes('isAndroidWebView ? 1.5 : 2'), 'Android WebView pixel ratio must be capped to reduce GPU pressure');
+  assert.ok(appTsx.includes('engineErrorDetails'), 'React error overlay must retain technical startup details');
+  assert.ok(appTsx.includes('id="engine-error-details"'), 'React error overlay must display technical startup details');
+});

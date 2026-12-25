@@ -43,6 +43,7 @@ export default function App() {
   const [isTourActive, setIsTourActive] = useState(false);
   // Non-null when the 3D engine cannot run: replaces the (otherwise endless) loader.
   const [engineError, setEngineError] = useState<null | 'init' | 'contextLost'>(null);
+  const [engineErrorDetails, setEngineErrorDetails] = useState<string | null>(null);
   const [restoredNotice, setRestoredNotice] = useState(false);
   const [fenCopied, setFenCopied] = useState(false);
   const [evalScore, setEvalScore] = useState<number | null>(null);
@@ -154,7 +155,10 @@ export default function App() {
         // attempt on the next mount instead of leaving the app wedged.
         initializedRef.current = false;
         console.error('Failed to start the Wizard Chess engine', e);
-        if (active) setEngineError('init');
+        if (active) {
+          setEngineError('init');
+          setEngineErrorDetails(e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+        }
       }
     })();
     // Unmount cleanup: tear down the WebGL engine (renderer, geometries,
@@ -171,7 +175,10 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => onEngineEvent('engineError', (payload) => setEngineError(payload.kind)), []);
+  useEffect(() => onEngineEvent('engineError', (payload) => {
+    setEngineError(payload.kind);
+    setEngineErrorDetails(payload.message ? String(payload.message).slice(0, 500) : null);
+  }), []);
 
   useEffect(() => {
     return onEngineEvent('drawClaimChanged', (payload) => {
@@ -665,6 +672,7 @@ export default function App() {
         <div id="engine-error-overlay" role="alertdialog" aria-modal="true" aria-labelledby="engine-error-title" aria-describedby="engine-error-text">
           <div id="engine-error-title" className="loader-title">{t.engineErrorTitle}</div>
           <p id="engine-error-text">{t.engineErrorText}</p>
+          {engineErrorDetails && <p id="engine-error-details" role="note">{engineErrorDetails}</p>}
           <button type="button" className="hud-btn" autoFocus onClick={() => window.location.reload()}>
             {t.engineErrorReload}
           </button>
