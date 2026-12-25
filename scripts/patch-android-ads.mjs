@@ -49,9 +49,9 @@ if (!settingsText.includes('https://ads.maven.yandex.net/')) {
     const rootBuild = path.join(root, 'build.gradle');
     let rootBuildText = fs.readFileSync(rootBuild, 'utf8');
     if (rootBuildText.includes('allprojects')) {
-      rootBuildText = rootBuildText.replace(/(allprojects\\s*\\{[\\s\\S]*?repositories\\s*\\{)/, `$1\\n        maven { url 'https://ads.maven.yandex.net/' }`);
+      rootBuildText = rootBuildText = rootBuildText.replace(/(allprojects\\s*\\{[\\s\\S]*?repositories\\s*\\{)/, `$1\n        maven { url 'https://ads.maven.yandex.net/' }`);
     } else {
-      rootBuildText += `\\nallprojects { repositories { maven { url 'https://ads.maven.yandex.net/' } } }\\n`;
+      rootBuildText += `\nallprojects { repositories { maven { url 'https://ads.maven.yandex.net/' } } }\n`;
     }
     fs.writeFileSync(rootBuild, rootBuildText);
   }
@@ -64,7 +64,7 @@ if (!manifestText.includes('xmlns:tools=')) {
   manifestText = manifestText.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ');
 }
 if (!manifestText.includes('com.google.android.gms.permission.AD_ID')) {
-  manifestText = manifestText.replace('<application', '    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />\\n    <application');
+  manifestText = manifestText.replace('<application', '    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />\n    <application');
 }
 fs.writeFileSync(manifest, manifestText);
 
