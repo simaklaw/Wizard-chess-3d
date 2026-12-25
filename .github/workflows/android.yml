@@ -15,6 +15,11 @@ on:
       - "package-lock.json"
       - "vite.config.ts"
       - "capacitor.config.json"
+      - "android-template/**"
+      - "scripts/**"
+      - "src/mobileAds.ts"
+      - "src/ads/**"
+      - "test/**"
 
 concurrency:
   group: android-${{ github.ref }}
@@ -52,6 +57,9 @@ jobs:
 
       - name: Sync web assets into the scaffold
         run: npx cap sync android
+
+      - name: Configure Yandex Mobile Ads and VK mediation
+        run: node scripts/patch-android-ads.mjs
 
       - name: Assemble debug APK
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
