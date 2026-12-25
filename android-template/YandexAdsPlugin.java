@@ -1,6 +1,7 @@
 package ru.simaklaw.wizardchess3d;
 
 import android.util.Log;
+import android.content.pm.ApplicationInfo;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -28,10 +29,15 @@ import com.yandex.mobile.ads.rewarded.RewardedAdLoader;
 @CapacitorPlugin(name = "YandexAds")
 public class YandexAdsPlugin extends Plugin {
     private static final String TAG = "WizardChessAds";
-    private static final String APP_OPEN_UNIT = BuildConfig.DEBUG
-        ? "demo-appopenad-yandex" : "R-M-20738783-1";
-    private static final String REWARDED_UNIT = BuildConfig.DEBUG
-        ? "demo-rewarded-yandex" : "R-M-20738783-3";
+    private String appOpenUnitId() {
+        boolean debug = (getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        return debug ? "demo-appopenad-yandex" : "R-M-20738783-1";
+    }
+
+    private String rewardedUnitId() {
+        boolean debug = (getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        return debug ? "demo-rewarded-yandex" : "R-M-20738783-3";
+    }
 
     private AppOpenAdLoader appOpenLoader;
     private AppOpenAd appOpenAd;
@@ -66,7 +72,7 @@ public class YandexAdsPlugin extends Plugin {
     private void loadAppOpen() {
         if (!sdkReady || appOpenLoader == null || appOpenLoading) return;
         appOpenLoading = true;
-        appOpenLoader.loadAd(new AdRequest.Builder(APP_OPEN_UNIT).build(),
+        appOpenLoader.loadAd(new AdRequest.Builder(appOpenUnitId()).build(),
             new AppOpenAdLoadListener() {
                 @Override
                 public void onAdLoaded(@NonNull AppOpenAd ad) {
@@ -132,7 +138,7 @@ public class YandexAdsPlugin extends Plugin {
     private void loadRewarded() {
         if (!sdkReady || rewardedLoader == null || rewardedLoading) return;
         rewardedLoading = true;
-        rewardedLoader.loadAd(new AdRequest.Builder(REWARDED_UNIT).build(),
+        rewardedLoader.loadAd(new AdRequest.Builder(rewardedUnitId()).build(),
             new RewardedAdLoadListener() {
                 @Override
                 public void onAdLoaded(@NonNull RewardedAd ad) {
