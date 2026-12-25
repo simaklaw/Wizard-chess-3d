@@ -50,6 +50,9 @@ public class YandexAdsPlugin extends Plugin {
         }
         // Until an explicit consent flow is added, request contextual/non-personalized ads only.
         YandexAds.setUserConsent(false);
+        YandexAds.setAgeRestricted(false); // The game is intended for players aged 13 and older.
+        YandexAds.setLocationTracking(false);
+        YandexAds.setAppAdAnalyticsReporting(false);
         YandexAds.initialize(getContext(), () -> {
             sdkReady = true;
             appOpenLoader = new AppOpenAdLoader(getContext());
