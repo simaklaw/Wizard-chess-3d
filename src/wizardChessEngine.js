@@ -60,11 +60,10 @@ export function initWizardChess() {
     );
     const isAndroidWebView = /Android/i.test(navigator.userAgent) && /; wv\)/i.test(navigator.userAgent);
     const renderer = (() => {
-      const options = isAndroidWebView
-        ? { antialias: false, powerPreference: 'default' as const, preserveDrawingBuffer: isAutomatedTest }
-        : { antialias: true, powerPreference: 'high-performance' as const, preserveDrawingBuffer: isAutomatedTest };
       try {
-        return new THREE.WebGLRenderer(options);
+        return new THREE.WebGLRenderer(isAndroidWebView
+          ? { antialias: false, powerPreference: 'default', preserveDrawingBuffer: isAutomatedTest }
+          : { antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: isAutomatedTest });
       } catch (firstError) {
         // Android WebView GPUs can reject the higher-cost context attributes. Retry once
         // with conservative attributes before reporting a fatal startup error.
