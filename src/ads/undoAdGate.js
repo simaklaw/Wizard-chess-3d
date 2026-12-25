@@ -1,17 +1,15 @@
 /**
- * One rewarded ad unlocks undo for the remainder of the current game.
- * Only the SDK's onRewarded callback grants the entitlement; dismissal or
- * load/show failures must never count as a completed reward.
+ * Every undo action on Android requires its own completed rewarded ad.
+ * Only the SDK's onRewarded callback permits the current undo; it never
+ * unlocks subsequent undo actions. Dismissal or failures grant nothing.
  */
 export function createUndoAdGate() {
-  let rewardedThisGame = false;
-
   return {
     requiresAd() {
-      return !rewardedThisGame;
+      return true;
     },
     onRewarded() {
-      rewardedThisGame = true;
+      // A reward authorizes only the undo currently awaiting this callback.
     },
     onAdDismissed() {
       // Dismissal alone is not a reward.
@@ -20,7 +18,7 @@ export function createUndoAdGate() {
       // A failed ad must not grant an undo.
     },
     resetForNewGame() {
-      rewardedThisGame = false;
+      // The per-undo requirement is unchanged when a new game starts.
     }
   };
 }
