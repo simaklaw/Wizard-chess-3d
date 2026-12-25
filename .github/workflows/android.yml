@@ -9,6 +9,12 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/android.yml"
+      - "src/**"
+      - "public/assets/glb/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "capacitor.config.json"
 
 concurrency:
   group: android-${{ github.ref }}
