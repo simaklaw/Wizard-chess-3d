@@ -179,8 +179,8 @@ export default function App() {
   }, []);
 
   // Native Android monetization. Web/PWA builds remain ad-free and keep
-  // their existing undo behavior. One completed rewarded ad unlocks undo for
-  // the rest of the current game; a dismissal or failed ad never grants it.
+  // their existing undo behavior. Every Android undo requires its own
+  // completed rewarded ad; dismissal or failure never grants the undo.
   useEffect(() => {
     if (!hasNativeYandexAds()) return;
     let active = true;
