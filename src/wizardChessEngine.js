@@ -1584,7 +1584,6 @@ export function initWizardChess() {
         } catch (error) {
           compressedFailure = `fetch failed for ${modelUrl}: ${error instanceof Error ? error.message : String(error)}`;
         }
-        let usedRawGlbFallback = false;
         if (!res) {
           try {
             const rawResponse = await fetch(rawModelUrl);
@@ -1594,7 +1593,6 @@ export function initWizardChess() {
               throw new Error(`HTTP ${rawResponse.status} ${rawResponse.statusText || ''} (content-type: ${contentType}, content-length: ${contentLength})`);
             }
             res = rawResponse;
-            usedRawGlbFallback = true;
             lastLabel = `${baseName}: raw GLB fallback`;
           } catch (error) {
             throw new Error(`${baseName}: compressed model request failed (${compressedFailure}); raw GLB fallback failed for ${rawModelUrl}: ${error instanceof Error ? error.message : String(error)}`);
