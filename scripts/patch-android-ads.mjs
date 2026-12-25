@@ -50,4 +50,15 @@ if (!settingsText.includes('https://ads.maven.yandex.net/')) {
   }
 }
 fs.writeFileSync(settings, settingsText);
-console.log('Configured Yandex Mobile Ads 8.8.1 and VK mediation adapter 5.51.2.5.');
+
+const manifest = path.join(root, 'app', 'src', 'main', 'AndroidManifest.xml');
+let manifestText = fs.readFileSync(manifest, 'utf8');
+if (!manifestText.includes('xmlns:tools=')) {
+  manifestText = manifestText.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ');
+}
+if (!manifestText.includes('com.google.android.gms.permission.AD_ID')) {
+  manifestText = manifestText.replace('<application', '    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />\\n    <application');
+}
+fs.writeFileSync(manifest, manifestText);
+
+console.log('Configured Yandex Mobile Ads 8.8.1, VK mediation adapter 5.51.2.5, and privacy-safe Android manifest.');
