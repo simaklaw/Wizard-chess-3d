@@ -13,7 +13,7 @@ test('Android ads use Yandex Mobile Ads 8.8.1 and the supported VK mediation ada
   assert.match(plugin, /R-M-20738783-3/);
   assert.match(plugin, /demo-appopenad-yandex/);
   assert.match(plugin, /demo-rewarded-yandex/);
-  assert.match(plugin, /BuildConfig\.DEBUG/);
+  assert.ok(plugin.includes('ApplicationInfo.FLAG_DEBUGGABLE'));
   assert.ok(plugin.includes('YandexAds.setAgeRestricted(false)'));
   assert.ok(plugin.includes('YandexAds.setLocationTracking(false)'));
   assert.ok(plugin.includes('YandexAds.setAppAdAnalyticsReporting(false)'));
