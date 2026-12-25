@@ -64,7 +64,6 @@ public class YandexAdsPlugin extends Plugin {
             appOpenLoader = new AppOpenAdLoader(getContext());
             rewardedLoader = new RewardedAdLoader(getContext());
             loadAppOpen();
-            loadRewarded();
             call.resolve();
         });
     }
@@ -93,6 +92,7 @@ public class YandexAdsPlugin extends Plugin {
                         pendingAppOpenCall.reject("App-open ad unavailable: " + error.getDescription());
                         pendingAppOpenCall = null;
                     }
+                    loadRewarded();
                 }
             });
     }
@@ -123,10 +123,12 @@ public class YandexAdsPlugin extends Plugin {
             @Override public void onAdShown() { Log.d(TAG, "App-open ad shown"); }
             @Override public void onAdFailedToShow(@NonNull AdError error) {
                 call.reject("App-open ad failed to show: " + error);
+                loadRewarded();
                 loadAppOpen();
             }
             @Override public void onAdDismissed() {
                 call.resolve();
+                loadRewarded();
                 loadAppOpen();
             }
             @Override public void onAdClicked() {}
