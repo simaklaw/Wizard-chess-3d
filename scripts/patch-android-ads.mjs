@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { launcherIconWebpBase64 } from '../android-template/launcher-icon-data.mjs';
 
 const root = path.resolve('android');
 if (!fs.existsSync(root)) throw new Error('Android scaffold is missing. Run npx cap add android first.');
@@ -72,20 +71,14 @@ if (!manifestText.includes('com.google.android.gms.permission.AD_ID')) {
 }
 fs.writeFileSync(manifest, manifestText);
 
-// Apply the supplied Wizard Chess launcher artwork to the generated Android project.
-// A single xxxhdpi resource is intentionally used so Android can scale it down
-// for lower-density devices; adaptive-icon XML from the blank scaffold is removed.
+// Replace the blank scaffold's launcher icon with the Wizard Chess one: adaptive
+// layers for Android 8+ and pre-rendered square/round PNGs for older versions.
 const resRoot = path.join(root, 'app', 'src', 'main', 'res');
 for (const file of walk(resRoot)) {
   if (/^ic_launcher(?:_round|_foreground|_background)?\.(?:png|webp|xml|jpe?g)$/i.test(path.basename(file))) {
     fs.rmSync(file, { force: true });
   }
 }
-const iconDir = path.join(resRoot, 'mipmap-xxxhdpi');
-fs.mkdirSync(iconDir, { recursive: true });
-const iconBytes = Buffer.from(launcherIconWebpBase64, 'base64');
-if (iconBytes.length < 1000) throw new Error('Bundled launcher icon data is missing or invalid.');
-fs.writeFileSync(path.join(iconDir, 'ic_launcher.webp'), iconBytes);
-fs.writeFileSync(path.join(iconDir, 'ic_launcher_round.webp'), iconBytes);
+fs.cpSync(path.resolve('android-template/res'), resRoot, { recursive: true });
 
 console.log('Configured Yandex Mobile Ads 8.8.1, VK mediation adapter 5.51.2.5, privacy-safe manifest, and Wizard Chess launcher icon.');
