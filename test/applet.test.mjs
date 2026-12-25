@@ -576,6 +576,18 @@ test('AI/engine race guards: epoch invalidation, worker lifecycle, frozen clocks
 });
 
 
+test('Android launcher icon ships adaptive layers for every density', () => {
+  const res = path.join(ROOT, 'android-template/res');
+  for (const d of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+    for (const f of ['ic_launcher', 'ic_launcher_round', 'ic_launcher_foreground', 'ic_launcher_background']) {
+      assert.ok(fs.existsSync(path.join(res, `mipmap-${d}`, `${f}.png`)), `missing ${d}/${f}`);
+    }
+  }
+  for (const f of ['ic_launcher.xml', 'ic_launcher_round.xml']) {
+    assert.ok(fs.readFileSync(path.join(res, 'mipmap-anydpi-v26', f), 'utf-8').includes('<adaptive-icon'));
+  }
+});
+
 test('UI a11y/layout: puzzles+stats live inside the game tab, closed drawer is inert, PNG icons exist', () => {
   const appTsx = fs.readFileSync(path.join(ROOT, 'src/App.tsx'), 'utf-8');
   const css = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf-8');
@@ -588,7 +600,7 @@ test('UI a11y/layout: puzzles+stats live inside the game tab, closed drawer is i
   assert.ok(css.includes('height: 100dvh'), 'use dynamic viewport height on mobile');
   assert.ok(/\.side-drawer \{[^}]*visibility: hidden/.test(css), 'closed drawer must be visibility:hidden');
   assert.ok(css.includes('@media (pointer: coarse)'), 'coarse pointers need 44px targets');
-  for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) {
+  for (const f of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon-48.png']) {
     assert.ok(fs.existsSync(path.join(ROOT, 'public', f)), `missing ${f}`);
   }
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/manifest.webmanifest'), 'utf-8'));
