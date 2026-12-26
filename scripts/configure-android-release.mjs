@@ -11,7 +11,7 @@ for (const name of required) {
   if (!process.env[name]) throw new Error(`Missing required release setting: ${name}`);
 }
 
-const encoded = process.env.ANDROID_KEYSTORE_BASE64.replace(/\\s/g, '');
+const encoded = process.env.ANDROID_KEYSTORE_BASE64.replace(/\s/g, '');
 if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
   throw new Error('ANDROID_KEYSTORE_BASE64 is not valid base64.');
 }
@@ -26,7 +26,7 @@ const keystoreFile = path.join(appDir, 'release.keystore');
 if (!fs.existsSync(gradleFile)) throw new Error('Generated Android app/build.gradle was not found.');
 if (fs.existsSync(keystoreFile)) throw new Error('Release keystore file already exists; refusing to overwrite it.');
 const gradle = fs.readFileSync(gradleFile, 'utf8');
-if (!/\\bandroid\\s*\\{/.test(gradle)) throw new Error('Generated app/build.gradle has no Android configuration block.');
+if (!/\bandroid\s*\{/.test(gradle)) throw new Error('Generated app/build.gradle has no Android configuration block.');
 if (gradle.includes('WIZARD_CHESS_RELEASE_SIGNING')) {
   throw new Error('Release signing configuration is already present.');
 }
@@ -41,29 +41,30 @@ if (typeof versionName !== 'string' || !/^[0-9A-Za-z][0-9A-Za-z.+_-]*$/.test(ver
 }
 
 fs.writeFileSync(keystoreFile, keystore, { mode: 0o600, flag: 'wx' });
-const signingConfig = `
-
-// WIZARD_CHESS_RELEASE_SIGNING — injected only into the generated CI scaffold.
-android {
-    signingConfigs {
-        release {
-            storeFile file("release.keystore")
-            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            keyAlias System.getenv("ANDROID_KEY_ALIAS")
-            keyPassword System.getenv("ANDROID_KEY_PASSWORD")
-        }
-    }
-    buildTypes {
-        release {
-            signingConfig signingConfigs.release
-        }
-    }
-    defaultConfig {
-        versionCode ${versionCode}
-        versionName "${versionName}"
-    }
-}
-`;
+const signingConfig = [
+  '',
+  '// WIZARD_CHESS_RELEASE_SIGNING — injected only into the generated CI scaffold.',
+  'android {',
+  '    signingConfigs {',
+  '        release {',
+  '            storeFile file("release.keystore")',
+  '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
+  '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
+  '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+  '        }',
+  '    }',
+  '    buildTypes {',
+  '        release {',
+  '            signingConfig signingConfigs.release',
+  '        }',
+  '    }',
+  '    defaultConfig {',
+  '        versionCode ' + versionCode,
+  '        versionName "' + versionName + '"',
+  '    }',
+  '}',
+  ''
+].join('\n');
 fs.appendFileSync(gradleFile, signingConfig, 'utf8');
 
-console.log(`Release signing configured. versionName=${versionName}, versionCode=${versionCode}. Keystore remains in the ignored generated android/ directory.`);
+console.log('Release signing configured. versionName=' + versionName + ', versionCode=' + versionCode + '. Keystore remains in the ignored generated android/ directory.');
