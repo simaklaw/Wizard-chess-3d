@@ -12,7 +12,7 @@ test('Android release workflow is manual and uses protected GitHub secrets', () 
   assert.match(workflow, /secrets\.ANDROID_KEY_ALIAS/);
   assert.match(workflow, /secrets\.ANDROID_KEY_PASSWORD/);
   assert.match(workflow, /assembleRelease/);
-  assert.match(workflow, /apksigner verify/);
+  assert.match(workflow, /verify --verbose --print-certs/);
   assert.match(workflow, /wizard-chess-release-apk/);
   assert.doesNotMatch(workflow, /pull_request:|push:/);
 });
